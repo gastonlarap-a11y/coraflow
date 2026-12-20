@@ -73,7 +73,8 @@ export function AgentPane({
     <section
       aria-label={session.title}
       onMouseDown={() => focus(session.key)}
-      className={`flex min-h-0 min-w-0 flex-col overflow-hidden rounded-lg border bg-[var(--cf-surface)] ${
+      // A container: in a narrow pane the header keeps its buttons and drops the chips (AGT-011).
+      className={`@container flex min-h-0 min-w-0 flex-col overflow-hidden rounded-lg border bg-[var(--cf-surface)] ${
         focused ? "border-[var(--cf-accent)]" : state === "attention" ? "border-[var(--cf-warning)]" : "border-[var(--cf-border)]"
       }`}
     >
@@ -99,7 +100,11 @@ export function AgentPane({
             className="min-w-0 flex-1 rounded-sm border border-[var(--cf-accent)] bg-transparent px-1 text-ui text-[var(--cf-text)] outline-none"
           />
         ) : (
-          <Tooltip label={`${status?.title ? `${session.title} — ${status.title}` : session.title} · ${t("agents.rename")}`}>
+          <Tooltip
+            label={`${status?.title ? `${session.title} — ${status.title}` : session.title}${
+              session.worktree ? ` · ${session.worktree.branch}` : ""
+            } · ${t("agents.rename")}`}
+          >
             <button
               type="button"
               onDoubleClick={() => {
@@ -115,7 +120,7 @@ export function AgentPane({
         )}
         {session.worktree && (
           <Tooltip label={session.worktree.path}>
-            <span className="flex max-w-40 shrink-0 items-center gap-1 truncate rounded px-1.5 text-badge text-[var(--cf-group-code)]">
+            <span className="flex max-w-40 shrink-0 items-center gap-1 truncate rounded px-1.5 text-badge text-[var(--cf-group-code)] @max-[460px]:hidden">
               <GitBranch size={11} aria-hidden />
               <span className="truncate">{session.worktree.branch}</span>
             </span>
@@ -130,31 +135,32 @@ export function AgentPane({
               className="flex shrink-0 items-center gap-1 rounded px-1.5 text-badge text-[var(--cf-warning)] hover:bg-overlay-hover"
             >
               <RotateCw size={11} aria-hidden />
-              {t("agents.restartPending", { version: pendingRestart.version })}
+              <span className="@max-[460px]:sr-only">{t("agents.restartPending", { version: pendingRestart.version })}</span>
             </button>
           </Tooltip>
         )}
         {takesAgent && session.agentName && (
           <Tooltip label={t("agents.worksAs", { agent: session.agentName })}>
-            <span className="max-w-32 shrink-0 truncate rounded px-1.5 text-badge text-[var(--cf-text-muted)]">{session.agentName}</span>
+            <span className="max-w-32 shrink-0 truncate rounded px-1.5 text-badge text-[var(--cf-text-muted)] @max-[460px]:hidden">{session.agentName}</span>
           </Tooltip>
         )}
-        {takesAgent && <IconButton label="agents.changeAgent" icon={UserCog} onClick={() => setChoosingAgent(true)} />}
+        {takesAgent && <IconButton className="shrink-0" label="agents.changeAgent" icon={UserCog} onClick={() => setChoosingAgent(true)} />}
         {session.worktree && (
-          <IconButton label="agents.reviewWorktree" icon={GitMerge} onClick={() => onReviewWorktree(session.key)} />
+          <IconButton className="shrink-0" label="agents.reviewWorktree" icon={GitMerge} onClick={() => onReviewWorktree(session.key)} />
         )}
-        <IconButton label={synced ? "agents.syncOff" : "agents.syncOn"} icon={Link2} active={synced} onClick={() => toggleSync(session.key)} />
+        <IconButton className="shrink-0" label={synced ? "agents.syncOff" : "agents.syncOn"} icon={Link2} active={synced} onClick={() => toggleSync(session.key)} />
         <IconButton
           label={maximized ? "agents.restore" : "agents.maximize"}
           icon={maximized ? Minimize2 : Maximize2}
+          className="shrink-0"
           onClick={() => toggleMaximized(session.key)}
         />
         {session.sessionId ? (
-          <IconButton label="agents.stop" icon={StopSquare} onClick={() => void run(() => stop(session.key))} />
+          <IconButton className="shrink-0" label="agents.stop" icon={StopSquare} onClick={() => void run(() => stop(session.key))} />
         ) : (
-          <IconButton label="agents.start" icon={Play} onClick={() => void run(() => start(session.key))} />
+          <IconButton className="shrink-0" label="agents.start" icon={Play} onClick={() => void run(() => start(session.key))} />
         )}
-        <IconButton label="agents.close" icon={X} onClick={() => void close()} />
+        <IconButton className="shrink-0" label="agents.close" icon={X} onClick={() => void close()} />
       </header>
       <div className="relative min-h-0 flex-1">
         {session.sessionId ? (

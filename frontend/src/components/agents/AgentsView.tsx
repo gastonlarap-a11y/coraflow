@@ -35,6 +35,11 @@ import { StateDot } from "./StateDot";
 import { WorktreeDialog } from "./WorktreeDialog";
 import type { LucideIcon } from "lucide-react";
 import { CARD } from "../common/panelChrome";
+import { useFitColumns } from "../../lib/agents/useFitColumns";
+import type { ControlVariant } from "../../lib/ui/controlStyles";
+
+/** The narrowest a console gets in `columns`, in px; past it the row scrolls (AGT-011). */
+const COLUMN_MIN_WIDTH = 320;
 
 const LAYOUTS: { id: AgentLayout; icon: LucideIcon; label: TranslationKey }[] = [
   { id: "auto", icon: LayoutGrid, label: "agents.layout.auto" },
@@ -43,6 +48,41 @@ const LAYOUTS: { id: AgentLayout; icon: LucideIcon; label: TranslationKey }[] = 
   { id: "columns", icon: Columns2, label: "agents.layout.columns" },
   { id: "grid", icon: Grid2x2, label: "agents.layout.grid" },
 ];
+
+/**
+ * A toolbar action that keeps its label while the bar has room and shows only its icon when it does
+ * not (AGT-011). The bar narrows with the window and with the panels beside the view — the AI chat
+ * takes 340px — and a label that wrapped inside a 28px button, or a button pushed out of the bar,
+ * is what that looked like.
+ *
+ * One button: below the width, its label becomes `sr-only`, so the button keeps its name for a
+ * screen reader and the tooltip says it to the eye. The class is written out whole by each caller —
+ * Tailwind cannot see one assembled here.
+ */
+function ToolbarAction({
+  label,
+  labelParams,
+  icon,
+  variant = "secondary",
+  onClick,
+  hideLabel,
+}: {
+  label: TranslationKey;
+  labelParams?: Record<string, string | number>;
+  icon: LucideIcon;
+  variant?: ControlVariant;
+  onClick: () => void;
+  /** Hides the label below a bar width, e.g. `@max-[760px]:sr-only`. */
+  hideLabel: string;
+}) {
+  const t = useT();
+  const text = t(label, labelParams);
+  return (
+    <Button variant={variant} size="sm" icon={icon} onClick={onClick} tooltip={text} className="shrink-0 whitespace-nowrap">
+      <span className={hideLabel}>{text}</span>
+    </Button>
+  );
+}
 
 /**
  * The agents view (22-agent-terminals.md): every console of the workspace in view at once (AGT-047),
@@ -102,7 +142,12 @@ export function AgentsView() {
 
   const order = sessions.map((s) => s.key);
   const shown = visibleKeys(order, layout, focusedKey, maximizedKey);
-  const shape = gridShape(maximizedKey ? "single" : layout, shown.length);
+  const [measureGrid, fitCols] = useFitColumns();
+  const shownLayout = maximizedKey ? "single" : layout;
+  const shape = gridShape(shownLayout, shown.length, fitCols);
+  // `columns` keeps every console in one row however narrow the view: each keeps a usable width and
+  // the row scrolls sideways instead.
+  const sideways = shownLayout === "columns" && shown.length > 1;
   const stopped = sessions.filter((s) => !s.sessionId).length;
   // Every workspace's: "Next waiting" goes to one in another workspace too, and focus switches there.
   const waiting = allSessions.filter((s) => s.sessionId && needsUser(statuses[s.sessionId]));
@@ -117,49 +162,88 @@ export function AgentsView() {
 
   return (
     <div className={`flex h-full min-h-0 flex-col overflow-hidden ${CARD}`}>
-      <div role="toolbar" aria-label={t("agents.title")} className="flex h-9 shrink-0 items-center gap-1.5 border-b border-[var(--cf-border)] px-3">
-        <LayoutPanelLeft size={15} className="text-[var(--cf-group-tools)]" aria-hidden />
-        <h1 className="mr-2 text-ui font-semibold">{t("agents.title")}</h1>
+      {/* A container, so what fits is decided by the bar's own width, not the window's (AGT-011). */}
+      <div
+        role="toolbar"
+        aria-label={t("agents.title")}
+        className="@container flex h-9 min-w-0 shrink-0 items-center gap-1.5 border-b border-[var(--cf-border)] px-3"
+      >
+        <LayoutPanelLeft size={15} className="shrink-0 text-[var(--cf-group-tools)]" aria-hidden />
+        <h1 className="mr-2 shrink-0 whitespace-nowrap text-ui font-semibold @max-[640px]:sr-only">{t("agents.title")}</h1>
         <Tabs
           options={[
-            { id: "consoles", labelKey: "agents.tab.consoles", icon: SquareTerminal },
-            { id: "board", labelKey: "agents.tab.board", icon: ListTodo, ...(activeTasks > 0 ? { badge: activeTasks } : {}) },
+            { id: "consoles", labelKey: "agents.tab.consoles", titleKey: "agents.tab.consoles", icon: SquareTerminal },
+            {
+              id: "board",
+              labelKey: "agents.tab.board",
+              titleKey: "agents.tab.board",
+              icon: ListTodo,
+              ...(activeTasks > 0 ? { badge: activeTasks } : {}),
+            },
           ]}
           activeId={mode}
           onSelect={setMode}
           layoutId="agents-mode"
           label={t("agents.title")}
+          // Below 560px the tabs keep their icons, badge and name, but show no words.
+          className="shrink-0 @max-[560px]:[&_[role=tab]_.truncate]:sr-only"
         />
-        <div className="mx-2 h-5 w-px bg-[var(--cf-border)]" aria-hidden />
-        <Button variant="primary" size="sm" icon={Plus} onClick={() => setDialog({ kind: "new" })}>
-          {t("agents.new")}
-        </Button>
-        <IconButton label="agents.presetsTitle" icon={SlidersHorizontal} onClick={() => setDialog({ kind: "presets" })} />
+        <div className="mx-2 h-5 w-px shrink-0 bg-[var(--cf-border)] @max-[640px]:mx-0.5" aria-hidden />
+        <ToolbarAction
+          label="agents.new"
+          icon={Plus}
+          variant="primary"
+          onClick={() => setDialog({ kind: "new" })}
+          hideLabel="@max-[760px]:sr-only"
+        />
+        <IconButton label="agents.presetsTitle" icon={SlidersHorizontal} className="shrink-0" onClick={() => setDialog({ kind: "presets" })} />
         {mode === "consoles" && (
           <>
-            <div className="mx-2 h-5 w-px bg-[var(--cf-border)]" aria-hidden />
-            <div role="radiogroup" aria-label={t("agents.layout")} className="flex items-center gap-0.5">
+            <div className="mx-2 h-5 w-px shrink-0 bg-[var(--cf-border)] @max-[640px]:mx-0.5" aria-hidden />
+            <div role="radiogroup" aria-label={t("agents.layout")} className="flex shrink-0 items-center gap-0.5">
               {LAYOUTS.map((l) => (
-                <IconButton key={l.id} label={l.label} icon={l.icon} active={layout === l.id} role="radio" aria-checked={layout === l.id} onClick={() => setLayout(l.id)} />
+                <IconButton
+                  key={l.id}
+                  label={l.label}
+                  icon={l.icon}
+                  active={layout === l.id}
+                  role="radio"
+                  aria-checked={layout === l.id}
+                  className="shrink-0"
+                  onClick={() => setLayout(l.id)}
+                />
               ))}
             </div>
           </>
         )}
-        <div className="flex-1" />
+        <div className="min-w-0 flex-1" />
+        {/* The actions on the right go to their icons first: they carry the longest labels. */}
         {waiting.length > 0 && (
-          <Button size="sm" icon={BellRing} onClick={goToNextWaiting}>
-            {t("agents.nextWaiting", { n: waiting.length })}
-          </Button>
+          <ToolbarAction
+            label="agents.nextWaiting"
+            labelParams={{ n: waiting.length }}
+            icon={BellRing}
+            onClick={goToNextWaiting}
+            hideLabel="@max-[1040px]:sr-only"
+          />
         )}
         {outdated > 0 && (
-          <Button size="sm" icon={RotateCw} onClick={() => void restartPending().catch((error: unknown) => pushErrorToast(String(error)))}>
-            {t("agents.restartAllPending", { n: outdated })}
-          </Button>
+          <ToolbarAction
+            label="agents.restartAllPending"
+            labelParams={{ n: outdated }}
+            icon={RotateCw}
+            onClick={() => void restartPending().catch((error: unknown) => pushErrorToast(String(error)))}
+            hideLabel="@max-[1040px]:sr-only"
+          />
         )}
         {stopped > 0 && (
-          <Button size="sm" icon={Play} onClick={() => void startAll()}>
-            {t("agents.startAll", { n: stopped })}
-          </Button>
+          <ToolbarAction
+            label="agents.startAll"
+            labelParams={{ n: stopped }}
+            icon={Play}
+            onClick={() => void startAll()}
+            hideLabel="@max-[1040px]:sr-only"
+          />
         )}
       </div>
 
@@ -185,8 +269,12 @@ export function AgentsView() {
           />
         </div>
       ) : (
-        <div className="flex min-h-0 flex-1">
-          <nav aria-label={t("agents.list")} className="flex w-60 shrink-0 flex-col border-r border-[var(--cf-border)]">
+        // The container for the list and the grid: the list narrows with the view, not the window.
+        <div className="@container flex min-h-0 flex-1">
+          <nav
+            aria-label={t("agents.list")}
+            className="flex w-60 shrink-0 flex-col border-r border-[var(--cf-border)] @max-[900px]:w-44"
+          >
             <label className="flex items-center gap-2 border-b border-[var(--cf-border)] px-3 py-2 text-badge text-[var(--cf-text-muted)]">
               <Checkbox checked={onlyAttention} onChange={setOnlyAttention} />
               {t("agents.onlyWaiting")}
@@ -224,7 +312,7 @@ export function AgentsView() {
                           <span className="block truncate text-badge text-[var(--cf-text)]">{status.note}</span>
                         )}
                       </span>
-                      <span className="shrink-0 text-badge tabular-nums text-[var(--cf-text-muted)]">
+                      <span className="shrink-0 text-badge tabular-nums text-[var(--cf-text-muted)] @max-[640px]:hidden">
                         {status ? sinceLabel(status.last_output_at, now) : ""}
                       </span>
                     </button>
@@ -234,9 +322,10 @@ export function AgentsView() {
             </ul>
           </nav>
           <div
-            className="grid min-h-0 min-w-0 flex-1 gap-2 p-2"
+            ref={measureGrid}
+            className={`grid min-h-0 min-w-0 flex-1 gap-2 p-2 ${sideways ? "overflow-x-auto" : ""}`}
             style={{
-              gridTemplateColumns: `repeat(${shape.cols}, minmax(0, 1fr))`,
+              gridTemplateColumns: `repeat(${shape.cols}, minmax(${sideways ? `${COLUMN_MIN_WIDTH}px` : "0"}, 1fr))`,
               gridTemplateRows: `repeat(${shape.rows}, minmax(0, 1fr))`,
             }}
           >

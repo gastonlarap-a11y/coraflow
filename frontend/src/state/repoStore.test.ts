@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import type {
   BranchInfo,
   CommitFileInfo,
+  CommitInfo,
   FileDiffInfo,
   RepoStatusInfo,
   StashApplyOutcome,
@@ -300,6 +301,69 @@ describe("a refresh that resolves after the repo changed", () => {
 
     expect(useRepoStore.getState().repoPath).toBe("/repo/b");
     expect(useRepoStore.getState().branches).toEqual([branch("from-b")]);
+  });
+});
+
+const commitInfo = (id: string): CommitInfo => ({
+  id,
+  short_id: id,
+  summary: id,
+  author_name: "Test",
+  author_email: "test@example.com",
+  timestamp: 0,
+  parent_ids: [],
+  refs: [],
+});
+
+describe("the graph's scope (GIT-020)", () => {
+  test("loads the branch checked out by default, and HEAD is its first commit", async () => {
+    api.listCommits.mockResolvedValue([commitInfo("head"), commitInfo("parent")]);
+
+    await useRepoStore.getState().setRepoPath("/repo");
+
+    expect(api.listCommits).toHaveBeenCalledWith("/repo", false, 500);
+    expect(api.listCommits).not.toHaveBeenCalledWith("/repo", true, 500);
+    expect(useRepoStore.getState().headCommitId).toBe("head");
+  });
+
+  test("with every branch, asks HEAD's own commit, since it is not the first row", async () => {
+    usePreferencesStore.setState({ graphScope: "all" });
+    api.listCommits.mockImplementation((_path, allRefs) =>
+      Promise.resolve(allRefs ? [commitInfo("main-newer"), commitInfo("head")] : [commitInfo("head")]),
+    );
+
+    await useRepoStore.getState().setRepoPath("/repo");
+
+    expect(api.listCommits).toHaveBeenCalledWith("/repo", true, 500);
+    expect(api.listCommits).toHaveBeenCalledWith("/repo", false, 1);
+    expect(useRepoStore.getState().commits.map((c) => c.id)).toEqual(["main-newer", "head"]);
+    expect(useRepoStore.getState().headCommitId).toBe("head");
+    usePreferencesStore.setState({ graphScope: "head" });
+  });
+
+  test("an answer that arrives after a newer one does not overwrite it, nor stop its spinner", async () => {
+    await useRepoStore.getState().setRepoPath("/repo");
+
+    const everyRef = deferred<CommitInfo[]>();
+    const headOnly = deferred<CommitInfo[]>();
+    api.listCommits.mockImplementation((_path, allRefs, limit) =>
+      allRefs ? everyRef.promise : limit === 1 ? Promise.resolve([commitInfo("head")]) : headOnly.promise,
+    );
+
+    // Flipped twice: the subscription reloads on each change.
+    usePreferencesStore.setState({ graphScope: "all" });
+    usePreferencesStore.setState({ graphScope: "head" });
+    expect(useRepoStore.getState().commitsLoading).toBe(true);
+
+    headOnly.release([commitInfo("head")]);
+    await vi.waitFor(() => expect(useRepoStore.getState().commits.map((c) => c.id)).toEqual(["head"]));
+    expect(useRepoStore.getState().commitsLoading).toBe(false);
+
+    everyRef.release([commitInfo("main-newer"), commitInfo("head")]);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(useRepoStore.getState().commits.map((c) => c.id)).toEqual(["head"]);
+    expect(useRepoStore.getState().commitsLoading).toBe(false);
   });
 });
 

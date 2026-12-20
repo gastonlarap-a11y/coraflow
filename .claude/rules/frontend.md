@@ -73,7 +73,8 @@ and need no fallback. What WKWebView still does *not* do:
 
 ## Known gap: lint is off
 
-typescript-eslint refuses to load against TypeScript 7 until 7.1 ships a compiler API, so
+typescript-eslint refuses to load against TypeScript 7 — still so on 7.1.2 with typescript-eslint
+8.76.0, whose own check rejects every 7.x — so
 `pnpm lint` runs **oxlint** (type-aware, on typescript-go) from `.oxlintrc.json`, which mirrors
 `eslint.config.js`. A rule added to one belongs in the other until one is retired; `pnpm lint:eslint`
 is the old command, kept for the day support lands.

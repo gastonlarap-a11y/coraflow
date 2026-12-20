@@ -95,7 +95,7 @@ tasks:
       - pnpm lint
       - pnpm test
       # `pnpm lint` is oxlint, type-aware on typescript-go, because typescript-eslint refuses to
-      # load against TypeScript 7 until 7.1 ships a compiler API. `pnpm lint:eslint` is the old
+      # load against TypeScript 7 (still so on 7.1.2 with typescript-eslint 8.76.0). `pnpm lint:eslint` is the old
       # command, kept with its config for the day that support lands.
 
   # ---- backend ----------------------------------------------------------------------------

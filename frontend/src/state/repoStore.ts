@@ -54,6 +54,12 @@ interface RepoState {
   status: RepoStatusInfo | null;
   branches: BranchInfo[];
   commits: CommitInfo[];
+  /**
+   * The commit HEAD is on, as the last commit load read it; null before one, or in an empty
+   * repository. Read from the commits themselves rather than from the branch flagged `is_head`,
+   * which a detached HEAD does not have (GIT-020).
+   */
+  headCommitId: string | null;
   unpushedCommits: CommitInfo[];
   stashes: StashInfo[];
   remotes: RemoteInfo[];
@@ -457,11 +463,18 @@ async function fetchOnOpen(
   }
 }
 
+/** How many commits the graph loads. */
+const GRAPH_LIMIT = 500;
+
+/** Counts `refreshCommits` calls; see there. */
+let commitsLoad = 0;
+
 export const useRepoStore = create<RepoState>((set, get) => ({
   repoPath: null,
   status: null,
   branches: [],
   commits: [],
+  headCommitId: null,
   unpushedCommits: [],
   stashes: [],
   remotes: [],
@@ -504,6 +517,7 @@ export const useRepoStore = create<RepoState>((set, get) => ({
       status: null,
       branches: [],
       commits: [],
+      headCommitId: null,
       unpushedCommits: [],
       stashes: [],
       remotes: [],
@@ -599,14 +613,30 @@ export const useRepoStore = create<RepoState>((set, get) => ({
     refreshing(set, get, "refresh.branches", api.listBranches, (branches) => ({ branches })),
 
   refreshCommits: async () => {
+    // Only the newest load may write. `refreshSeq` moves on a checkout alone, so flipping the
+    // graph's scope twice let the first answer land last and stay; and whichever load finished first
+    // cleared the spinner while a newer one was still running.
+    const load = ++commitsLoad;
+    const allRefs = usePreferencesStore.getState().graphScope === "all";
     set({ commitsLoading: true });
     try {
       // This one keeps its own flag: it is the slow query and the commit list renders a spinner.
       await refreshing(
-        set, get, "refresh.commits", (path) => api.listCommits(path, true, 500), (commits) => ({ commits }),
+        set,
+        get,
+        "refresh.commits",
+        async (path) => {
+          // With every branch, HEAD is not the first row; its own one-commit walk names it.
+          const [commits, head] = await Promise.all([
+            api.listCommits(path, allRefs, GRAPH_LIMIT),
+            allRefs ? api.listCommits(path, false, 1) : Promise.resolve(null),
+          ]);
+          return { commits, headCommitId: (head ?? commits)[0]?.id ?? null };
+        },
+        (loaded) => (load === commitsLoad ? loaded : {}),
       );
     } finally {
-      set({ commitsLoading: false });
+      if (load === commitsLoad) set({ commitsLoading: false });
     }
   },
 
@@ -1008,3 +1038,9 @@ export const useRepoStore = create<RepoState>((set, get) => ({
     }
   },
 }));
+
+// The graph's scope is a preference (GIT-020): changing it, or reading a saved one at start-up after
+// a repository already loaded with the default, reloads the commits under the new scope.
+usePreferencesStore.subscribe((state, previous) => {
+  if (state.graphScope !== previous.graphScope) void useRepoStore.getState().refreshCommits();
+});

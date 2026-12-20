@@ -29,6 +29,10 @@ const commitFormat = "%H%x1f%P%x1f%an%x1f%ae%x1f%at%x1f%s"
 // allRefs walks branches **and remotes, but not tags** — that is 2.x's behaviour and the graph is
 // built around it: a repository with hundreds of release tags would otherwise draw a lane per tag.
 // Without it the walk is HEAD only.
+//
+// HEAD is a root in both: with branches and remotes alone, a detached HEAD on a commit no branch
+// holds — work started after checking out a tag or an old commit — was missing from the graph of
+// every ref while being the one the working tree is on.
 func ListCommits(ctx context.Context, repo string, allRefs bool, limit int64) ([]Commit, error) {
 	commits := make([]Commit, 0, 64)
 
@@ -40,10 +44,9 @@ func ListCommits(ctx context.Context, repo string, allRefs bool, limit int64) ([
 	}
 
 	args := []string{"log", "--topo-order", "--date-order", "-z", "--format=" + commitFormat}
+	args = append(args, "HEAD")
 	if allRefs {
 		args = append(args, "--branches", "--remotes")
-	} else {
-		args = append(args, "HEAD")
 	}
 	args = append(args, "-n", strconv.FormatInt(limit, 10))
 

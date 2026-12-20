@@ -38,14 +38,19 @@ const ACCOUNTED_FOR = new Set([
   "ease-(--ui-ease-out)",
   "outline-none",
   "focus-visible:outline-2",
+  // 0.11.0 spells the width as a property; `--ui-focus-ring-width` is 2px, and CoraFlow does not restate it.
+  "focus-visible:outline-(length:--ui-focus-ring-width)",
   "focus-visible:outline-offset-(--ui-focus-ring-offset)",
   "focus-visible:outline-ring",
   "focus-visible:outline-solid",
   // Overridden by `[&]:[white-space:inherit]`, which Tailwind emits after every plain utility.
   "whitespace-nowrap",
 ]);
-/** The kit's square sizes keep a `gap-2`; an icon button holds one child, so there is no gap. */
-const ICON_ONLY = new Set(["gap-2"]);
+/**
+ * The kit's square sizes keep a gap (`gap-2`, which 0.11.0 spells `gap-(--ui-control-gap)`, 0.5rem);
+ * an icon button holds one child, so there is no gap.
+ */
+const ICON_ONLY = new Set(["gap-2", "gap-(--ui-control-gap)"]);
 
 const classes = (s: string) => s.split(/\s+/).filter(Boolean);
 
@@ -142,12 +147,18 @@ const SELECT_ACCOUNTED_FOR = new Set([
   "outline-none",
   "data-disabled:cursor-not-allowed",
   "data-disabled:opacity-50",
+  // The same three, as 0.11.0 spells them through properties CoraFlow does not restate:
+  // `--ui-control-gap` 0.5rem, `--ui-border-width` 1px, `--ui-disabled-opacity` 0.5.
+  "gap-(--ui-control-gap)",
+  "border-(length:--ui-border-width)",
+  "data-disabled:opacity-(--ui-disabled-opacity)",
   // `transition-none` leaves nothing for a duration or an easing to time.
   "duration-(--ui-duration-fast)",
   "ease-(--ui-ease-out)",
   // An outline of width 2 and style none: CoraFlow's `focus-visible:outline-none` displaces the
   // kit's `focus-visible:outline-solid` (0.10.0), and the accent border marks focus instead.
   "focus-visible:outline-2",
+  "focus-visible:outline-(length:--ui-focus-ring-width)",
   "focus-visible:outline-offset-(--ui-focus-ring-offset)",
   "focus-visible:outline-ring",
   // Base UI sets `data-invalid` only inside a field that failed validation; CoraFlow has none.
@@ -212,6 +223,9 @@ const MODAL_ACCOUNTED_FOR = new Set<string>([
   // both. `scripts/kit-controls-css.test.mjs` keeps it there.
   "duration-(--ui-duration-base)",
   "ease-(--ui-ease-out)",
+  // 0.11.0's frosting of what floats: `--ui-overlay-backdrop` is `none` unless a host restates it,
+  // and CoraFlow does not.
+  "backdrop-filter-(--ui-overlay-backdrop)",
   // Room for the kit's corner close button, which `Modal` does not render: it matches nothing.
   "[&:has(>[data-slot=dialog-close-button])>[data-slot=dialog-header]]:pe-8",
 ]);
@@ -288,15 +302,19 @@ const FIELD_ACCOUNTED_FOR = new Set([
   // CoraFlow's fields had these very classes.
   "w-full",
   "border",
+  // The same border, as 0.11.0 spells it: `--ui-border-width` is 1px, and CoraFlow does not restate it.
+  "border-(length:--ui-border-width)",
   // `transition-none` leaves nothing for a duration or an easing to time.
   "duration-(--ui-duration-fast)",
   "ease-(--ui-ease-out)",
   // An outline of width 2 and style none: `focus-within:outline-none` / `focus-visible:outline-none`
   // displaces the kit's `outline-solid`, and the accent border (or `card`'s ring) marks focus.
   "focus-within:outline-2",
+  "focus-within:outline-(length:--ui-focus-ring-width)",
   "focus-within:outline-offset-(--ui-focus-ring-offset)",
   "focus-within:outline-ring",
   "focus-visible:outline-2",
+  "focus-visible:outline-(length:--ui-focus-ring-width)",
   "focus-visible:outline-offset-(--ui-focus-ring-offset)",
   "focus-visible:outline-ring",
   // The `<textarea>`'s own `outline-none`, which CoraFlow's fields carried too.
@@ -310,6 +328,12 @@ const FIELD_ACCOUNTED_FOR = new Set([
   "has-data-invalid:focus-within:outline-danger",
   "aria-invalid:border-danger",
   "aria-invalid:focus-visible:outline-danger",
+  // Not "nothing on screen": since 0.11.0 the kit's `Input` reads `aria-invalid` outside a `Field`
+  // too, and three CoraFlow fields set it while their value is not usable (`NewAgentDialog`'s and
+  // `TaskDialog`'s name, `StoryUrlField`). They now draw the kit's danger border — the kit's look,
+  // adopted on purpose with 0.11.0 (dev-harness `adopt-ui-kit.md`, "0.11.0, as measured").
+  "has-aria-invalid:border-danger",
+  "has-aria-invalid:focus-within:outline-danger",
 ]);
 
 describe("CoraFlow's text fields drawn on the kit's Input and Textarea", () => {

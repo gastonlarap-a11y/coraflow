@@ -28,6 +28,11 @@ const ACCOUNTED_FOR = new Set([
   // A disabled item, which no caller passes; the kit's look and refusal of the pointer stand.
   "data-disabled:pointer-events-none",
   "data-disabled:opacity-50",
+  // The same opacity, as 0.11.0 spells it: `--ui-disabled-opacity` is 0.5.
+  "data-disabled:opacity-(--ui-disabled-opacity)",
+  // 0.11.0's frosting of what floats: `--ui-overlay-backdrop` is `none` unless a host restates it,
+  // and CoraFlow does not.
+  "backdrop-filter-(--ui-overlay-backdrop)",
 ]);
 
 function setup(onEvent: (name: string) => void) {

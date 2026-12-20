@@ -356,6 +356,18 @@ in that burst ever arrive.
 > both pass a filter that only inspects those names — reinstating the exact feedback loop this rule
 > prevents. `backend/files/watcher.go` discards those two paths as well.
 
+> **Port note (`DIVERGENCE-FILE-g`)**: a project opened on a **linked worktree** also watches the git
+> directories that lie outside it (`backend/files/watcher_gitdirs.go`). There `.git` is a file
+> (`gitdir: …`) naming the worktree's own directory — HEAD, the index and HEAD's log — under the main
+> repository's `.git/worktrees/`, and the branches live in the common directory that directory's
+> `commondir` names. Without them a checkout to a branch with the same tree, or a commit that adds no
+> file, changed nothing the watcher saw. The private directory counts whole (minus the three names
+> below); of the common one only `refs/**` and `packed-refs` count — its objects, its HEAD and logs
+> (the main checkout's) and `worktrees/*` (every other worktree's index) are noise. In an ordinary
+> repository both are inside the working tree and nothing is added. Every directory is watched on the
+> same channel, so one `notify.Stop` ends them all. The filter is applied in the loop, not through
+> `notify.WatchWithFilter`, whose `doNotWatch` only reaches the non-recursive trees, not FSEvents.
+
 **`is_noise(event)`**: `true` if **any** path in `event.paths` has a file name ending in
 `.lock`, or exactly equal to `FETCH_HEAD` or `COMMIT_EDITMSG`. These are git's own
 mid-operation bookkeeping files — git touches/rewrites them constantly during normal operations
@@ -653,10 +665,12 @@ checkpoint document).
 numbers, and the verbatim source comment explaining why.
 **Inputs / outputs**: emits `"repo:fs-changed"` with `{ repo_path }`.
 **Edge cases**: a `notify` error (e.g. Windows `ReadDirectoryChangesW` buffer overflow) is
-treated as "something changed," bypassing `is_noise`.
+treated as "something changed," bypassing `is_noise`. On a linked worktree the watch also covers
+its git directories outside the working tree (`DIVERGENCE-FILE-g`); failing to watch one of them
+fails the start, with nothing left watching.
 **Frontend dependency**: `App.tsx` (`startWatching`/`stopWatching`), `frontend/src/lib/ipc/events.ts`
 (`repo:fs-changed` listener).
-**Markers**: `DIVERGENCE-FILE-b`.
+**Markers**: `DIVERGENCE-FILE-b`, `DIVERGENCE-FILE-g`.
 
 ### FILE-013 `is_noise` filters git's own bookkeeping files out of watch events
 **Implementation**: `backend/files/watcher.go`
@@ -854,3 +868,4 @@ beyond what's listed here.
 | `DIVERGENCE-FILE-d` | `src/CodeFlow.App/Files/FileOps.cs` | `write_file_bytes` is deliberately not repo-scoped; the save dialog is the authorization. |
 | `DIVERGENCE-FILE-e` | `backend/files/watcher.go` | `is_noise` (FILE-013) also discards an event whose path **is** the `.git` directory or the watched root. Measured on macOS while porting: FSEvents delivers a directory-level event for both *alongside* each file event, and neither matches the three names — so every `git status` the app itself runs would wake the refresh loop the rule exists to prevent. Nothing is lost: a change inside either directory always arrives as its own event too. The root comparison is made against the **symlink-resolved** path, because event paths arrive resolved (`/private/var/…`) while the renderer's do not (`/var/…`) and a raw comparison never matches. Introduced by the Go port. |
 | `DIVERGENCE-FILE-f` | `backend/files/search.go` | User-supplied search regexes are **RE2**, not .NET's engine. Lookahead, lookbehind and backreferences are rejected with `invalid regular expression: …` where 2.x accepted them; in exchange every pattern runs in time linear in the subject, so no query can hang the search over a large repository. Anything expressible without lookaround behaves identically, including `$1` capture references in a replacement. Introduced by the Go port. |
+| `DIVERGENCE-FILE-g` | `backend/files/watcher_gitdirs.go` | A project on a linked worktree is also watched in its own git directory and, for `refs/**` and `packed-refs` only, in the common one — both outside its working tree. 2.x watched the working tree alone, so a checkout to a branch with the same tree, a commit adding no file, or a branch moved from the main checkout went unreported there and the branch on screen stayed stale. Nothing changes for an ordinary repository. Introduced in 4.8.x. |

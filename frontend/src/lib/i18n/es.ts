@@ -1970,6 +1970,9 @@ export const es = {
   "graph.colMessage": "Mensaje",
   "graph.colRefs": "Refs",
   "graph.colGraph": "Grafo",
+  "graph.scope": "Qué historia muestra el grafo",
+  "graph.scopeHead": "Rama actual",
+  "graph.scopeAll": "Todas las ramas",
 
   "diff.noChanges": "Sin cambios",
   "diff.noChangesHint": "No hay nada que mostrar para esta selección.",

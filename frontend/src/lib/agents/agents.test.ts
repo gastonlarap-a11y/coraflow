@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BUILTIN_PRESETS, parseUserPresets, presetIdFor, presetProblem, resumeCommandOf, serializeUserPresets } from "./presets";
-import { gridShape, usesWebgl, visibleKeys, WEBGL_PANE_LIMIT } from "./layout";
+import { fitColumns, gridShape, usesWebgl, visibleKeys, WEBGL_PANE_LIMIT } from "./layout";
 import { parseAgents, serializeAgents, type AgentSessionRecord } from "./persist";
 import { displayState, isValidWorktreeName, sinceLabel, stateLabel, withNote, worktreeNameFor } from "./status";
 import { blockHeight, unescapeCommand } from "./blocks";
@@ -85,6 +85,29 @@ describe("layout", () => {
     ["auto", 0, { cols: 1, rows: 1 }],
   ] as const)("%s with %i consoles is %o", (layout, count, shape) => {
     expect(gridShape(layout, count)).toEqual(shape);
+  });
+
+  // The view narrows with the window and with the panels beside it (the AI chat): a grid that
+  // ignores the width squeezes three consoles into a third of 640px each.
+  it.each([
+    ["auto", 4, 1, { cols: 1, rows: 4 }],
+    ["auto", 5, 2, { cols: 2, rows: 3 }],
+    ["auto", 2, 5, { cols: 2, rows: 1 }],
+    ["grid", 3, 1, { cols: 1, rows: 3 }],
+    ["columns", 3, 1, { cols: 3, rows: 1 }], // one row by definition; the view scrolls instead
+    ["single", 3, 1, { cols: 1, rows: 1 }],
+  ] as const)("%s with %i consoles and room for %i columns is %o", (layout, count, maxCols, shape) => {
+    expect(gridShape(layout, count, maxCols)).toEqual(shape);
+  });
+
+  it.each([
+    [0, 1],
+    [300, 1],
+    [719, 1],
+    [720, 2],
+    [1100, 3],
+  ])("a %ipx wide grid has room for %i columns", (width, columns) => {
+    expect(fitColumns(width)).toBe(columns);
   });
 
   it("shows only the maximized console, or only the focused one in single", () => {

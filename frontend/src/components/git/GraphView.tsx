@@ -6,7 +6,7 @@ import { confirmAction } from "../../state/confirmStore";
 import { DiffView } from "./DiffView";
 import { EmptyState } from "../common/EmptyState";
 import { ResizeHandle } from "../common/ResizeHandle";
-import { ChevronDown, ChevronRight, History, RotateCcw, X } from "lucide-react";
+import { ChevronDown, ChevronRight, GitBranch, GitFork, History, RotateCcw, X } from "lucide-react";
 import { IconButton } from "../common/IconButton";
 import { Tooltip } from "../common/Tooltip";
 import { CARD } from "../common/panelChrome";
@@ -14,7 +14,14 @@ import { useT } from "../../state/languageStore";
 import { Skeleton, SkeletonRows } from "../common/Skeleton";
 import { fileStatusColor, fileStatusLabelKey } from "../../lib/fileStatus";
 import { StaleRemoteNotice } from "./StaleRemoteNotice";
+import { Tabs } from "../common/Tabs";
+import { usePreferencesStore, type GraphScope } from "../../state/preferencesStore";
+import { orderRefs, VISIBLE_REFS, type GraphRef } from "../../lib/graphRefs";
 import type { CommitFileInfo } from "../../types/domain";
+import type { TranslationKey } from "../../lib/i18n/translations";
+import type { LucideIcon } from "lucide-react";
+import { tabPanelProps } from "../common/tabIds";
+import { pushErrorToast } from "../../state/toastStore";
 
 const ROW_HEIGHT = 30;
 const LANE_WIDTH = 16;
@@ -29,6 +36,42 @@ const COLUMN_GAP = 8; // matches Tailwind gap-2
  * into the middle of the list. Never let a file row wrap or grow. */
 const FILE_ROW_HEIGHT = 24;
 const SKELETON_FILE_ROWS = 3;
+
+/** How each kind of label is drawn: the branch checked out stands out, tags are quieter. */
+const REF_STYLE: Record<GraphRef["kind"], React.CSSProperties> = {
+  head: { background: "var(--cf-accent-solid)", color: "var(--cf-accent-on-solid)" },
+  local: { background: "var(--cf-accent-soft)", color: "var(--cf-accent)" },
+  remote: { background: "var(--cf-accent-soft)", color: "var(--cf-accent)", opacity: 0.75 },
+  tag: { background: "var(--cf-overlay-hover)", color: "var(--cf-text-muted)" },
+};
+
+/** The labels of one row: the first few, each cut to a fixed width, and the rest as "+N". The
+ * cut is the chip's own, so a long branch name cannot push the count out of the column. */
+function RefChips({ refs }: { refs: GraphRef[] }) {
+  const shown = refs.slice(0, VISIBLE_REFS);
+  const hidden = refs.length - shown.length;
+  return (
+    <>
+      {shown.map((ref) => (
+        <Tooltip key={ref.kind + ref.name} label={ref.kind === "head" && ref.name !== "HEAD" ? `HEAD → ${ref.name}` : ref.name}>
+          <span
+            className="max-w-28 shrink-0 truncate rounded px-1.5 py-0.5 text-badge font-medium"
+            style={REF_STYLE[ref.kind]}
+          >
+            {ref.name}
+          </span>
+        </Tooltip>
+      ))}
+      {hidden > 0 && (
+        <Tooltip label={refs.slice(VISIBLE_REFS).map((r) => r.name).join(", ")}>
+          <span className="shrink-0 rounded px-1.5 py-0.5 text-badge font-medium text-[var(--cf-text-muted)]">
+            +{hidden}
+          </span>
+        </Tooltip>
+      )}
+    </>
+  );
+}
 
 /** The key a file is selected by, matching what `repoStore.selectCommitFile` stores. */
 function filePath(file: CommitFileInfo): string {
@@ -134,10 +177,13 @@ const CommitTable = memo(function CommitTable() {
   const colRefs = useLayoutStore((s) => s.sizes.graphColRefs);
   const setSize = useLayoutStore((s) => s.setSize);
   const commitSize = useLayoutStore((s) => s.commitSize);
+  const headCommitId = useRepoStore((s) => s.headCommitId);
   const t = useT();
 
-  const layout = useMemo(() => computeGraphLayout(commits), [commits]);
-  const headCommitId = branches.find((b) => b.is_head)?.target ?? null;
+  const layout = useMemo(() => computeGraphLayout(commits, headCommitId), [commits, headCommitId]);
+  const currentBranch = branches.find((b) => b.is_head && !b.is_remote) ?? null;
+  // Undo stays where it was: the branch checked out, not a detached HEAD.
+  const undoableCommitId = currentBranch?.target ?? null;
 
   if (commits.length === 0 && commitsLoading) {
     return <SkeletonRows count={12} className="cf-fade-in" />;
@@ -235,7 +281,20 @@ const CommitTable = memo(function CommitTable() {
             );
           })}
           {layout.rows.map((r) => (
-            <circle key={r.commit.id} cx={laneX(r.lane)} cy={rowY(r.row)} r={DOT_RADIUS} fill={laneColor(r.lane)} />
+            <Fragment key={r.commit.id}>
+              <circle cx={laneX(r.lane)} cy={rowY(r.row)} r={DOT_RADIUS} fill={laneColor(r.lane)} />
+              {r.commit.id === headCommitId && (
+                <circle
+                  data-testid="graph-head-ring"
+                  cx={laneX(r.lane)}
+                  cy={rowY(r.row)}
+                  r={DOT_RADIUS + 3}
+                  fill="none"
+                  stroke={laneColor(r.lane)}
+                  strokeWidth={1.5}
+                />
+              )}
+            </Fragment>
           ))}
         </svg>
 
@@ -243,6 +302,11 @@ const CommitTable = memo(function CommitTable() {
           {layout.rows.map((r) => {
             const isSelected = r.commit.id === selectedCommitId;
             const isHead = r.commit.id === headCommitId;
+            const refs = orderRefs(r.commit.refs, {
+              currentBranch: currentBranch?.name ?? null,
+              isHead,
+              branches,
+            });
             const filesId = `commit-files-${r.commit.id}`;
             const Chevron = isSelected ? ChevronDown : ChevronRight;
             return (
@@ -280,21 +344,10 @@ const CommitTable = memo(function CommitTable() {
                     {r.commit.summary}
                   </span>
                   <span style={{ width: colRefs }} className="flex shrink-0 gap-1 overflow-hidden">
-                    {r.commit.refs.slice(0, 2).map((ref) => (
-                      <span
-                        key={ref}
-                        className="truncate rounded px-1.5 py-0.5 text-badge font-medium"
-                        style={{
-                          background: "var(--cf-accent-soft)",
-                          color: "var(--cf-accent)",
-                        }}
-                      >
-                        {ref}
-                      </span>
-                    ))}
+                    <RefChips refs={refs} />
                   </span>
                 </button>
-                {isHead && r.commit.parent_ids.length > 0 && (
+                {r.commit.id === undoableCommitId && r.commit.parent_ids.length > 0 && (
                   /* Was `hidden group-hover:block`: undoing the last commit could only be found by
                      resting the pointer on that one row. Dimmed and always there now. */
                   <IconButton
@@ -321,6 +374,11 @@ const CommitTable = memo(function CommitTable() {
   );
 });
 
+const SCOPES = [
+  { id: "head", labelKey: "graph.scopeHead", icon: GitBranch },
+  { id: "all", labelKey: "graph.scopeAll", icon: GitFork },
+] as const satisfies readonly { id: GraphScope; labelKey: TranslationKey; icon: LucideIcon }[];
+
 export function GraphView() {
   const commits = useRepoStore((s) => s.commits);
   const selectedCommitId = useRepoStore((s) => s.selectedCommitId);
@@ -331,6 +389,9 @@ export function GraphView() {
   const diffWidth = useLayoutStore((s) => s.sizes.graphDiffWidth);
   const setSize = useLayoutStore((s) => s.setSize);
   const commitSize = useLayoutStore((s) => s.commitSize);
+  const graphScope = usePreferencesStore((s) => s.graphScope);
+  const setGraphScope = usePreferencesStore((s) => s.setGraphScope);
+  const t = useT();
 
   const selectedCommit = commits.find((c) => c.id === selectedCommitId) ?? null;
   // The panel belongs to a *file*, not to a commit: expanding a commit only lists its files.
@@ -339,8 +400,19 @@ export function GraphView() {
   return (
     <div className="flex h-full min-h-0 gap-1.5">
       <div className={`flex min-w-0 flex-1 flex-col overflow-hidden ${CARD}`}>
+        <div className="flex h-9 shrink-0 items-center gap-2 border-b border-[var(--cf-border)] px-3">
+          <Tabs
+            options={SCOPES}
+            activeId={graphScope}
+            onSelect={(scope) => void setGraphScope(scope).catch((error: unknown) => pushErrorToast(String(error)))}
+            layoutId="graph-scope"
+            label={t("graph.scope")}
+          />
+        </div>
         <StaleRemoteNotice />
-        <CommitTable />
+        <div {...tabPanelProps("graph-scope", graphScope)} className="flex min-h-0 flex-1 flex-col">
+          <CommitTable />
+        </div>
       </div>
 
       {selectedCommit && openFile && (
