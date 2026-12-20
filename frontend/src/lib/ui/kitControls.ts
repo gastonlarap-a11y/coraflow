@@ -145,14 +145,14 @@ export const CHECKBOX_CLASS = [
  * the kit's fixed height, CoraFlow's border, turning accent on focus and while open, no shadow and
  * no colour transition, and the text colour of where it sits. The kit's chevron is lucide's path at
  * 16px inside a `<span>`; it is drawn at CoraFlow's 15px, as a flex item so the span adds no line
- * box under it, and turns over while the list is open.
+ * box under it. The kit turns that span over while the list is open (0.11.0); CoraFlow turned the
+ * `<svg>` inside it before, and both together came round to where they started.
  */
 export const SELECT_TRIGGER_CLASS = [
   "h-auto rounded-md border-[var(--cf-border)] bg-[var(--cf-surface)] text-left text-inherit shadow-none transition-none",
   // The accent border is the trigger's focus mark; the kit's outline (visible since 0.10.0) is not drawn.
   "focus:border-[var(--cf-accent)] data-popup-open:border-[var(--cf-accent)] focus-visible:outline-none",
   "[&_[data-slot=select-icon]]:flex [&_[data-slot=select-icon]_svg]:size-[15px]",
-  "[&_[data-slot=select-icon]_svg]:transition-transform [&[data-popup-open]_[data-slot=select-icon]_svg]:rotate-180",
 ].join(" ");
 
 /** The trigger's padding and type step, per CoraFlow size; the kit's `sm`/`md` are the base. */

@@ -147,6 +147,10 @@ const ACCOUNTED_FOR = new Set([
   // CoraFlow's toast had these very classes.
   "flex",
   "border",
+  // The same border, as 0.11.0 spells it: `--ui-border-width` is 1px, and CoraFlow does not restate it.
+  "border-(length:--ui-border-width)",
+  // 0.11.0's frosting of what floats: `--ui-overlay-backdrop` is `none` unless a host restates it.
+  "backdrop-filter-(--ui-overlay-backdrop)",
   // Nothing inside a toast is positioned against it.
   "relative",
   // A single child, `ToastContent`, which fills the width either way.

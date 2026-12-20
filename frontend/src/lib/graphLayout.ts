@@ -34,12 +34,18 @@ export const LANE_COLORS = [
  * Assigns each commit a lane so the graph can be drawn like `git log --graph --all`.
  * Expects commits pre-ordered topologically + chronologically (children before parents),
  * which is what the backend's `list_commits` returns.
+ *
+ * `headId`, when it is among `commits`, keeps lane 0 for HEAD's first-parent line from the top
+ * of the graph down. With every branch listed by date, newer commits of other branches sit above
+ * HEAD, and laid out by arrival they took lane 0 and pushed the checked-out branch aside — which
+ * read as "the graph always shows main".
  */
-export function computeGraphLayout(commits: CommitInfo[]): GraphLayout {
+export function computeGraphLayout(commits: CommitInfo[], headId?: string | null): GraphLayout {
   const indexById = new Map<string, number>();
   commits.forEach((c, i) => indexById.set(c.id, i));
 
-  const activeLanes: (string | null)[] = [];
+  // Lane 0 waits for HEAD from the first row, so nothing above it can take it.
+  const activeLanes: (string | null)[] = headId && indexById.has(headId) ? [headId] : [];
   const rows: GraphRow[] = new Array(commits.length);
 
   const findFreeLane = (): number => {
@@ -54,7 +60,11 @@ export function computeGraphLayout(commits: CommitInfo[]): GraphLayout {
     if (lane === -1) {
       lane = findFreeLane();
     }
-    activeLanes[lane] = null;
+    // Every lane waiting for this commit is free now, not only the one it is drawn in: two children
+    // of one parent both hold it, and the second lane used to stay taken for the rest of the history.
+    activeLanes.forEach((slot, i) => {
+      if (slot === commit.id) activeLanes[i] = null;
+    });
 
     commit.parent_ids.forEach((parentId, parentIdx) => {
       if (parentIdx === 0) {

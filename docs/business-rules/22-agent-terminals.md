@@ -217,9 +217,18 @@ accents, and a command — the empty command is the built-in Shell's (`presetPro
 **Not done**: presets are not dimmed when their CLI is missing — nothing probes for it.
 
 ### AGT-011 Layout
-**Implementation**: `frontend/src/lib/agents/layout.ts` · `AgentsView.tsx`
+**Implementation**: `frontend/src/lib/agents/layout.ts` · `frontend/src/lib/agents/useFitColumns.ts` · `AgentsView.tsx` · `AgentPane.tsx`
 **Behaviour**: `auto` (a near-square grid of every console), `single` (the focused one), `columns`
 (every console side by side, one row) and `grid` (two columns, as many rows as it takes). A maximized console overrides the layout until restored.
+The view's width bounds the grid, not only the count: `auto` and `grid` lay out no more columns than
+fit at 360px each (`fitColumns`) and stack the rest in rows; `columns` keeps one row and scrolls
+sideways once a console would be under 320px. The width is the view's own — the window, the console
+list and a panel beside the view (the AI chat) all change it — and the grid re-renders when the
+column count moves, not on every pixel. The toolbar, the list and each console's header are
+container queries on their own width: the toolbar's actions keep their icon and lose their visible
+label (it stays their accessible name and becomes their tooltip), the tabs keep icon and badge, the
+list narrows and drops its "N s ago" column, and a narrow console hides its branch and agent chips
+(the branch stays in the title's tooltip).
 Only the consoles the layout shows are mounted; the rest keep running in Go and are redrawn from
 its retained output (AGT-002) when shown again. The list on the left is every console, sorted by
 what needs the user first (attention, waiting, running, idle, stopped).

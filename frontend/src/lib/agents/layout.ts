@@ -14,18 +14,38 @@ export interface GridShape {
   rows: number;
 }
 
-/** The grid for `count` visible consoles. A maximized console is `single` whatever the layout. */
-export function gridShape(layout: AgentLayout, count: number): GridShape {
+/**
+ * The narrowest a console is laid out at by `auto` and `grid`, in px. A terminal under it wraps
+ * every line, and the console's own header loses its buttons.
+ */
+export const MIN_PANE_WIDTH = 360;
+
+/** How many columns of consoles fit in a grid this wide; never fewer than one. */
+export function fitColumns(width: number, minPaneWidth = MIN_PANE_WIDTH): number {
+  return Math.max(1, Math.floor(width / minPaneWidth));
+}
+
+/**
+ * The grid for `count` visible consoles. A maximized console is `single` whatever the layout.
+ *
+ * `maxCols` is how many fit the view's width (`fitColumns`): `auto` and `grid` stack the rest in
+ * rows instead. `columns` is one row by definition and keeps every console side by side; the view
+ * scrolls sideways when they do not fit.
+ */
+export function gridShape(layout: AgentLayout, count: number, maxCols = Number.POSITIVE_INFINITY): GridShape {
   const n = Math.max(1, count);
+  const fit = Math.max(1, maxCols);
   switch (layout) {
     case "single":
       return { cols: 1, rows: 1 };
     case "columns":
       return { cols: n, rows: 1 };
-    case "grid":
-      return { cols: Math.min(2, n), rows: Math.ceil(n / 2) };
+    case "grid": {
+      const cols = Math.min(2, n, fit);
+      return { cols, rows: Math.ceil(n / cols) };
+    }
     case "auto": {
-      const cols = Math.ceil(Math.sqrt(n));
+      const cols = Math.min(Math.ceil(Math.sqrt(n)), fit);
       return { cols, rows: Math.ceil(n / cols) };
     }
   }

@@ -1,6 +1,7 @@
 package files
 
 import (
+	"fmt"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -61,6 +62,8 @@ type repoWatcher struct {
 	// root is the canonical form of the watched path, for comparing against event paths. It is
 	// **not** what gets emitted: the renderer keys its refresh on the path it asked for.
 	root string
+	// gitDirs are a linked worktree's git directories, which lie outside root (FILE-012).
+	gitDirs gitDirs
 }
 
 // NewWatcherRegistry builds the registry. The emitter is the only thing it needs from outside.
@@ -80,13 +83,6 @@ func (r *WatcherRegistry) Start(repoPath string) error {
 
 	events := make(chan notify.EventInfo, eventBuffer)
 
-	// `...` is this library's recursive form, and recursion is the whole reason for choosing it:
-	// a per-directory watcher opens a descriptor per directory on macOS and runs out on a real
-	// repository.
-	if err := notify.Watch(filepath.Join(repoPath, "..."), events, notify.All); err != nil {
-		return err
-	}
-
 	// The event paths arrive symlink-resolved while the renderer's path is not: on macOS every
 	// temporary directory and many home directories live under /var, which is a symlink to
 	// /private/var, so a raw comparison against the watched root never matches. Resolving it here
@@ -95,12 +91,30 @@ func (r *WatcherRegistry) Start(repoPath string) error {
 	if err != nil {
 		root = repoPath
 	}
+	dirs := resolveGitDirs(repoPath, root)
+
+	// `...` is this library's recursive form, and recursion is the whole reason for choosing it:
+	// a per-directory watcher opens a descriptor per directory on macOS and runs out on a real
+	// repository.
+	//
+	// Every directory goes to the same channel, which the library allows; `notify.Stop` on that
+	// channel then removes them all, so `Stop` below needs nothing new.
+	for i, dir := range dirs.watchRoots(repoPath) {
+		if err := notify.Watch(filepath.Join(dir, "..."), events, notify.All); err != nil {
+			notify.Stop(events)
+			if i == 0 {
+				return err
+			}
+			return fmt.Errorf("watching the git directory %s: %w", dir, err)
+		}
+	}
 
 	watcher := &repoWatcher{
-		events: events,
-		stop:   make(chan struct{}),
-		done:   make(chan struct{}),
-		root:   root,
+		events:  events,
+		stop:    make(chan struct{}),
+		done:    make(chan struct{}),
+		root:    root,
+		gitDirs: dirs,
 	}
 
 	r.mu.Lock()
@@ -171,7 +185,7 @@ func (r *WatcherRegistry) loop(repoPath string, watcher *repoWatcher) {
 			if !ok {
 				return
 			}
-			if !isNoise(watcher.root, event.Path()) {
+			if !watcher.isNoise(event.Path()) {
 				pending = true
 			}
 			flush()
@@ -182,6 +196,15 @@ func (r *WatcherRegistry) loop(repoPath string, watcher *repoWatcher) {
 			flush()
 		}
 	}
+}
+
+// isNoise picks the filter for where an event landed: the working tree, or one of a linked
+// worktree's git directories outside it.
+func (w *repoWatcher) isNoise(path string) bool {
+	if w.gitDirs.inGitDirs(path) {
+		return w.gitDirs.isGitDirNoise(path)
+	}
+	return isNoise(w.root, path)
 }
 
 // isNoise reports whether a path is git's own bookkeeping rather than the user's work (FILE-013).

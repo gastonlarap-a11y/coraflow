@@ -1,6 +1,6 @@
 {
-  // The renderer's linter while typescript-eslint cannot load against TypeScript 7 (it needs the
-  // compiler API that TS 7.1 adds). oxlint's type-aware mode runs on typescript-go itself, so it
+  // The renderer's linter while typescript-eslint cannot load against TypeScript 7 (it refuses
+  // 7.1.2 too, as of typescript-eslint 8.76.0). oxlint's type-aware mode runs on typescript-go itself, so it
   // works today. eslint.config.js stays as it is and keeps the reasoning behind each rule; this
   // file mirrors its rules one for one. Keep the two in step until one of them is retired.
   "$schema": "./node_modules/oxlint/configuration_schema.json",

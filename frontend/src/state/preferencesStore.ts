@@ -5,9 +5,13 @@ const KEY = "auto_fetch_interval_seconds";
 const SECRET_SCAN_KEY = "secret_scan_enabled";
 const CHANGES_VIEW_KEY = "changes_view_mode";
 const FETCH_ON_OPEN_KEY = "fetch_on_open_enabled";
+const GRAPH_SCOPE_KEY = "graph_scope";
 export const MIN_AUTO_FETCH_SECONDS = 10;
 
 export type ChangesViewMode = "list" | "tree";
+
+/** Which history the graph draws (GIT-020): the branch checked out, or every branch and remote. */
+export type GraphScope = "head" | "all";
 
 interface PreferencesState {
   /** 0 means auto-fetch is disabled. */
@@ -32,11 +36,18 @@ interface PreferencesState {
    * that reads. The toggle is still there for anyone who prefers the list, and it is remembered.
    */
   changesViewMode: ChangesViewMode;
+  /**
+   * Which history the graph draws. Defaults to the branch checked out: every branch at once, by
+   * date, put whatever moved last on top — usually `main` — and the branch being worked on read as
+   * missing.
+   */
+  graphScope: GraphScope;
   init: () => Promise<void>;
   setAutoFetchSeconds: (seconds: number) => Promise<void>;
   setFetchOnOpen: (enabled: boolean) => Promise<void>;
   setSecretScanEnabled: (enabled: boolean) => Promise<void>;
   setChangesViewMode: (mode: ChangesViewMode) => Promise<void>;
+  setGraphScope: (scope: GraphScope) => Promise<void>;
 }
 
 function clamp(seconds: number): number {
@@ -49,13 +60,15 @@ export const usePreferencesStore = create<PreferencesState>((set) => ({
   fetchOnOpen: true,
   secretScanEnabled: true,
   changesViewMode: "tree",
+  graphScope: "head",
 
   init: async () => {
-    const [raw, scanRaw, viewRaw, onOpenRaw] = await Promise.all([
+    const [raw, scanRaw, viewRaw, onOpenRaw, scopeRaw] = await Promise.all([
       getSetting(KEY).catch(() => null),
       getSetting(SECRET_SCAN_KEY).catch(() => null),
       getSetting(CHANGES_VIEW_KEY).catch(() => null),
       getSetting(FETCH_ON_OPEN_KEY).catch(() => null),
+      getSetting(GRAPH_SCOPE_KEY).catch(() => null),
     ]);
     set({
       autoFetchSeconds: raw ? clamp(Number(raw)) : 0,
@@ -65,6 +78,8 @@ export const usePreferencesStore = create<PreferencesState>((set) => ({
       secretScanEnabled: scanRaw === null ? true : scanRaw === "true",
       // Only an explicit `list` is the flat one. Unset — a first run — gets the tree.
       changesViewMode: viewRaw === "list" ? "list" : "tree",
+      // Only an explicit `all` draws every branch.
+      graphScope: scopeRaw === "all" ? "all" : "head",
     });
   },
 
@@ -87,5 +102,10 @@ export const usePreferencesStore = create<PreferencesState>((set) => ({
   setChangesViewMode: async (mode) => {
     set({ changesViewMode: mode });
     await setSetting(CHANGES_VIEW_KEY, mode);
+  },
+
+  setGraphScope: async (scope) => {
+    set({ graphScope: scope });
+    await setSetting(GRAPH_SCOPE_KEY, scope);
   },
 }));

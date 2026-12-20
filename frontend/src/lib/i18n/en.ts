@@ -1968,6 +1968,9 @@ export const en = {
   "graph.colMessage": "Message",
   "graph.colRefs": "Refs",
   "graph.colGraph": "Graph",
+  "graph.scope": "Which history the graph shows",
+  "graph.scopeHead": "Current branch",
+  "graph.scopeAll": "All branches",
 
   "diff.noChanges": "No changes",
   "diff.noChangesHint": "Nothing to show for this selection.",
