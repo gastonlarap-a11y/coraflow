@@ -128,7 +128,7 @@ func previewContext(
 		}
 		for _, folder := range grant.Dirs {
 			preview.ContextFolders = append(preview.ContextFolders, PreviewFolder{
-				Path: folder.Path, Writable: folder.Writable, Protected: protects && !folder.Writable,
+				Path: folder.Path, Writable: folder.Writable, Protected: protects && !folder.Writable && holdsFolder(cli, folder.Path),
 			})
 		}
 		for _, folder := range grant.Skipped {

@@ -46,7 +46,12 @@ func TestSecret(t *testing.T) {
 
 func TestClaudeDeny(t *testing.T) {
 	if runtime.GOOS == "windows" {
-		assert.Empty(t, extradirs.ClaudeDeny([]extradirs.Dir{{Path: `C:\docs`}}))
+		rules := extradirs.ClaudeDeny([]extradirs.Dir{{Path: `C:\docs`}, {Path: `\\server\share`}})
+		assert.Contains(t, rules, "Edit(//c/docs/**)")
+		assert.Contains(t, rules, "Read(//c/docs/**/.env)")
+		for _, rule := range rules {
+			assert.NotContains(t, rule, "server", "a share has no form a rule can name")
+		}
 		return
 	}
 

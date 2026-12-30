@@ -678,9 +678,10 @@ file). They add nothing to a child's environment (SEC-007).
 **Edge cases**: this is protection against edits, not isolation — the deny covers Claude's file
 tools and the shell redirections it recognises, not a script that writes by itself. Codex has no
 read-only grant and reads outside its folder regardless, so for Codex both the read-only and the
-credential rule are instructions only. No rule is written on Windows (the `//path` form was
-measured on macOS only), nor for a Claude console launched without CoraFlow's settings file; the
-command preview marks such a folder as read-only "by its instructions alone". What an agent reads
+credential rule are instructions only. On Windows a rule names the folder in the POSIX form Claude
+Code matches paths in (`C:\docs` is `//c/docs`, since 4.10.0); a network share has no such form and
+gets none, and neither does a Claude console launched without CoraFlow's settings file; the command
+preview marks such a folder as read-only "by its instructions alone". What an agent reads
 in a folder is sent to its AI engine, and the settings panel says so above the list.
 **Frontend dependency**: `ContextFoldersSettings.tsx`, `CommandPreview.tsx`.
 **Markers**: none

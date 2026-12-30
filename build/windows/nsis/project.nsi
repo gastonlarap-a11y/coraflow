@@ -35,7 +35,7 @@ Unicode true
 ####
 !include "wails_tools.nsh"
 
-## CoraFlow's own: replacing a 2.x install, and closing a running 3.x.
+## CoraFlow's own: closing the running app, and replacing a 2.x or 3.x install.
 ##
 ## Included here rather than from wails_tools.nsh on purpose — the CLI regenerates that file and
 ## would drop the line. See build/windows/nsis/coraflow_replace_electron.nsh.
@@ -89,10 +89,11 @@ ShowInstDetails show # This will always show the installation details.
 Function .onInit
    !insertmacro wails.checkArchitecture
 
-   ## Both before anything is written, and in this order: close what is running, then let 2.x's own
-   ## uninstaller remove it. Reversing them would have the uninstaller fight a live process.
+   ## All before anything is written, and in this order: close what is running, then let the
+   ## uninstallers of 2.x and 3.x remove them. Reversing it would have them fight a live process.
    Call cf.closeRunningCodeFlow
    Call cf.uninstallElectronCodeFlow
+   Call cf.uninstallRenamedCodeFlow
 FunctionEnd
 
 Section

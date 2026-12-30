@@ -2,6 +2,8 @@
 bin/
 build/bin/
 dist-installers/
+# Windows resources `task build` links into the .exe and removes again
+*.syso
 
 # Tools the Taskfile installs for itself (`go:lint:tool`)
 .tools/

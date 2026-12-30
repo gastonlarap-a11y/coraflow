@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { COMMIT_MESSAGE_MODELS, PROVIDER_MODELS, modelDisplayLabel, modelIdOf, resolveTaskModel } from "./aiProviders";
-import { parseModel } from "../components/settings/modelOptions";
+import { modelOptionsFor, parseModel } from "../components/settings/modelOptions";
 
 const id = (key: string) => key;
 
@@ -69,8 +69,18 @@ describe("the Claude model list", () => {
   });
 
   it("does not let an older id swallow a newer one's label", () => {
+    expect(modelDisplayLabel("claude", "claude-opus-5-6", id)).toBe("Opus 5.6");
+    expect(modelDisplayLabel("claude", "claude-sonnet-5-6", id)).toBe("Sonnet 5.6");
     expect(modelDisplayLabel("claude", "claude-opus-5-5", id)).toBe("Opus 5.5");
     expect(modelDisplayLabel("claude", "claude-opus-5", id)).toBe("Opus 5");
+  });
+
+  it("offers the CLI's own aliases, which follow its latest models", () => {
+    const listed = modelOptionsFor("claude").map((m) => m.id);
+    for (const alias of ["opus", "sonnet", "haiku", "fable"]) expect(listed).toContain(alias);
+    expect(modelDisplayLabel("claude", "opus", id)).toBe("ai.modelOpusLatest");
+    // The id a run on the alias reports is named as the model it was, not as the alias.
+    expect(modelDisplayLabel("claude", "claude-opus-5-6-20261201", id)).toBe("Opus 5.6");
   });
 
   it("declares each id once", () => {

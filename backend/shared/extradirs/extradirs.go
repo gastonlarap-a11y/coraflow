@@ -6,7 +6,6 @@
 package extradirs
 
 import (
-	"path/filepath"
 	"runtime"
 	"strings"
 )
@@ -85,15 +84,16 @@ func Writable(dirs []Dir) []string {
 // What a rule stops is the CLI's own file tools and the shell redirections it recognises — not a
 // script that opens a file by itself. It protects against an edit, it is not a sandbox.
 //
-// Windows answers none: a drive-letter path has no form these rules are documented to take, so a
-// folder there is held to reading by its instructions alone.
+// On Windows the CLI matches a path in its POSIX form, `C:\Users\me` as `/c/Users/me`, and a rule is
+// written the same way (code.claude.com/docs/en/permissions). A folder that has no such form — a
+// network share — gets no rule: it is held to reading by its instructions alone (ClaudeHolds).
 func ClaudeDeny(dirs []Dir) []string {
-	if runtime.GOOS == "windows" {
-		return []string{}
-	}
 	rules := make([]string, 0, len(dirs)*(len(secretPatterns)+1))
 	for _, dir := range dirs {
-		root := "/" + filepath.ToSlash(strings.TrimRight(dir.Path, "/"))
+		root, ok := claudeRoot(dir.Path, runtime.GOOS)
+		if !ok {
+			continue
+		}
 		if !dir.Writable {
 			rules = append(rules, "Edit("+root+"/**)")
 		}
@@ -102,6 +102,29 @@ func ClaudeDeny(dirs []Dir) []string {
 		}
 	}
 	return rules
+}
+
+// ClaudeHolds reports whether ClaudeDeny has rules for a folder at path.
+func ClaudeHolds(path string) bool {
+	_, ok := claudeRoot(path, runtime.GOOS)
+	return ok
+}
+
+// claudeRoot is path as a Claude Code rule names it, `//` first, or false when it has no such form.
+// goos is a parameter so the Windows spelling is tested on every platform.
+func claudeRoot(path, goos string) (string, bool) {
+	if goos != "windows" {
+		return "/" + strings.TrimRight(path, "/"), true
+	}
+	slashed := strings.TrimRight(strings.ReplaceAll(path, `\`, "/"), "/")
+	if len(slashed) < 2 || slashed[1] != ':' {
+		return "", false
+	}
+	drive := strings.ToLower(slashed[:1])
+	if drive < "a" || drive > "z" || (len(slashed) > 2 && slashed[2] != '/') {
+		return "", false
+	}
+	return "//" + drive + slashed[2:], true
 }
 
 // AntigravityDeny answers the `permissions.deny` rules agy is started with for dirs: no write in a
@@ -114,10 +137,11 @@ func ClaudeDeny(dirs []Dir) []string {
 //
 // There is no rule for the credential files ClaudeDeny keeps from being read: an agy rule takes no
 // pattern inside a path, and agy asks by itself before it touches a `.env`. Like ClaudeDeny it is
-// what the CLI's own file tool is held to, not a sandbox, and Windows answers none.
+// what the CLI's own file tool is held to, not a sandbox. Windows answers none: the form agy takes
+// a drive-letter path in was never measured, and a rule that holds nothing must not be shown as one.
 func AntigravityDeny(dirs []Dir) []string {
 	rules := make([]string, 0, len(dirs))
-	if runtime.GOOS == "windows" {
+	if !AntigravityHolds() {
 		return rules
 	}
 	for _, dir := range dirs {
@@ -127,3 +151,6 @@ func AntigravityDeny(dirs []Dir) []string {
 	}
 	return rules
 }
+
+// AntigravityHolds reports whether AntigravityDeny has rules on this platform.
+func AntigravityHolds() bool { return runtime.GOOS != "windows" }

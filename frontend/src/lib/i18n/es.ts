@@ -676,6 +676,8 @@ export const es = {
   "dbml.db.iris": "InterSystems IRIS",
   "dbml.db.irisKitHint":
     "La primera conexión a IRIS descarga el driver ODBC oficial de InterSystems (unos 2 MB) en la carpeta de CoraFlow. No instala nada en el sistema.",
+  "dbml.db.irisDriverHint":
+    "En Windows, las conexiones a IRIS usan el driver ODBC de 64 bits de InterSystems. Si no está instalado, la prueba de conexión indica dónde descargarlo.",
   "dbml.db.namespace": "Namespace",
   "dbml.db.tlsIrisUnsupported": "IRIS todavía no admite TLS en CoraFlow.",
   "dbml.db.host": "Host",
@@ -3061,6 +3063,10 @@ export const es = {
   "ai.closePanel": "Cerrar panel",
   "ai.working": "Trabajando…",
   "ai.modelDefault": "Predeterminado",
+  "ai.modelOpusLatest": "Opus (último)",
+  "ai.modelSonnetLatest": "Sonnet (último)",
+  "ai.modelHaikuLatest": "Haiku (último)",
+  "ai.modelFableLatest": "Fable (último)",
   "ai.stop": "Detener",
   "ai.stopping": "Deteniendo…",
   "ai.stopRun": "Detener esta ejecución",

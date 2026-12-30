@@ -201,14 +201,13 @@ the macOS keychain or Windows Credential Manager under `com.coraflow.app` (`com.
   type-aware on typescript-go, configured in `frontend/.oxlintrc.json` to mirror
   `eslint.config.js` rule for rule; `pnpm lint:eslint` and its config are kept for the day support
   lands, when one of the two should be retired.
-- **Windows builds are switched off for now.** Since 3.27.1 the release starts no Windows runner and
-  carries no Windows installer: the repository variable `WINDOWS_BUILDS` decides, and the header of
-  `.github/workflows/release.yml` says how to turn it back on. `task check` still lints the Windows
-  code (`go:lint:other-platform`).
+- **Nothing runs the tests on Windows.** Releases carry a Windows installer again since 4.10.0 (3.27.1
+  to 4.9.0 had none; the repository variable `WINDOWS_BUILDS` decides), but `task check` on a Mac only
+  lints that code (`go:lint:other-platform`), and the release workflow builds without testing.
 - **There is no CI.** Since 4.0.2 GitHub runs no checks on a push or a pull request; `task check`,
   run locally, is the gate. The release workflow builds and publishes the installers only when
   `main` carries a version not yet released, and runs no tests.
-- **Windows was verified by machine, not by hand.** Until then the gate and the smoke test both ran
+- **Windows was verified by machine, not by hand.** Until 3.27.0 the gate and the smoke test both ran
   on `windows-2025`, and the installer was built and published from CI — so the suite, the packaging
   and the binary's own environment probes were exercised there every run. What has not happened is a
   person walking the app: the frameless window, the caption buttons, ConPTY and the console-window

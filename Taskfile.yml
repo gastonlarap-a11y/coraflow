@@ -198,12 +198,30 @@ tasks:
     # map would read no declaration (REPOMAP-003). Stated, a missing compiler fails here instead.
     # On Windows the C runtime is linked statically (`-extldflags=-static`), so the .exe needs no
     # MinGW DLL beside it on a machine that has no MinGW.
+    #
+    # `win:resources` leaves a `.syso` beside main.go, which `go build` links in by its name: the
+    # icon, the version and the manifest of the .exe. Removed when the build ends, also on a failure,
+    # so no later build carries an old version.
     env:
       CGO_ENABLED: "1"
     cmds:
+      - defer: rm -f wails_windows_amd64.syso
+      - task: win:resources
       - go build -trimpath -mod=readonly -tags production -ldflags "-s -w {{.GUI_LDFLAGS}}-X main.version={{.VERSION}}" -o {{.BIN_DIR}}/{{.APP_NAME}}{{.EXE}} .
     vars:
       GUI_LDFLAGS: '{{if eq OS "windows"}}-H windowsgui -extldflags=-static {{end}}'
+
+  win:resources:
+    internal: true
+    # The version is stamped on a copy, as the macOS bundle's is: build/windows/info.json says 0.0.0.
+    platforms: [windows]
+    cmds:
+      - mkdir -p {{.BIN_DIR}}
+      - sed 's/"0\.0\.0"/"{{.VERSION}}"/' build/windows/info.json > {{.BIN_DIR}}/info.json
+      - >-
+        wails3 generate syso -arch amd64 -icon build/windows/icon.ico
+        -manifest build/windows/wails.exe.manifest -info {{.BIN_DIR}}/info.json
+        -out wails_windows_amd64.syso
 
   dev:
     desc: Run the app with hot reload (Go rebuild + Vite on 1420).
@@ -304,7 +322,11 @@ tasks:
         cd build/windows/nsis &&
         makensis -V3 -DARG_WAILS_AMD64_BINARY="{{.ROOT_DIR}}\{{.BIN_DIR}}\{{.APP_NAME}}.exe"
         -DWAILS_INSTALL_SCOPE=user -DREQUEST_EXECUTION_LEVEL=user
+        -DINFO_PRODUCTVERSION={{.VERSION}} -DINFO_COPYRIGHT="© 2026 Gastón Lara P."
         project.nsi
+      # INFO_PRODUCTVERSION is what Windows' installed-apps list shows; without it every release said
+      # the 3.0.0 that wails_tools.nsh defaults to.
+      #
       # `-Setup-` is not cosmetic: it is how 2.7.x tells the installer from the portable build, and
       # handing over the portable one updates nothing (BOOT-021).
       - mv "{{.BIN_DIR}}/{{.APP_NAME}}-amd64-installer.exe" "{{.BIN_DIR}}/{{.APP_NAME}}-Setup-{{.VERSION}}-x64.exe"

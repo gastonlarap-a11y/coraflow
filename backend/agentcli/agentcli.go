@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"os"
 	"path/filepath"
 	"regexp"
 	"strconv"
@@ -141,6 +142,7 @@ func (s *Service) status(ctx context.Context, cli CLI) Status {
 		real = resolved
 	}
 	st.OtherInstalls = s.otherInstalls(cli.Binary, real)
+	real = npmShimTarget(real, cli.Package)
 	st.Method = methodOf(real)
 	st.SelfUpdating = cli.SelfUpdating && st.Method == MethodNative
 	st.CanUpdate = updateCommand(cli, st.Method, path, real, s.Find) != nil
@@ -193,6 +195,7 @@ func (s *Service) Update(ctx context.Context, id string) (Result, error) {
 	if resolved, err := s.Resolve(path); err == nil {
 		real = resolved
 	}
+	real = npmShimTarget(real, cli.Package)
 	command := updateCommand(cli, methodOf(real), path, real, s.Find)
 	if command == nil {
 		return Result{}, fmt.Errorf("%w: %s", ErrCannotUpdate, cli.Name)
@@ -242,6 +245,22 @@ func methodOf(real string) string {
 	}
 }
 
+// npmShimTarget answers the package a Windows npm shim starts, or real unchanged.
+//
+// npm links a global CLI into its bin folder everywhere but on Windows, where it writes a `.cmd`
+// beside the `node_modules` holding the package: there is no symlink to follow, and the shim's own
+// path does not say npm put it there.
+func npmShimTarget(real, pkg string) string {
+	if pkg == "" || !strings.EqualFold(filepath.Ext(real), ".cmd") {
+		return real
+	}
+	target := filepath.Join(filepath.Dir(real), "node_modules", filepath.FromSlash(pkg))
+	if info, err := os.Stat(target); err != nil || !info.IsDir() {
+		return real
+	}
+	return target
+}
+
 // brewName is the cask or formula a Homebrew path belongs to: the folder after Caskroom/Cellar.
 func brewName(real string) string {
 	parts := strings.Split(filepath.ToSlash(real), "/")
@@ -260,7 +279,12 @@ func updateCommand(cli CLI, method, path, real string, find func(string) (string
 		// The npm beside the binary first: `npm install -g` writes into the prefix of the npm that
 		// runs it, and with two Node installs the first npm on the path may belong to the other one
 		// — the update would then land in an install nobody asked about (CLI-007).
-		npm, ok := find(filepath.Join(filepath.Dir(path), "npm"))
+		beside := "npm"
+		if strings.EqualFold(filepath.Ext(path), ".cmd") {
+			// Windows: the `npm` with no extension beside a shim is a shell script no process can start.
+			beside = "npm.cmd"
+		}
+		npm, ok := find(filepath.Join(filepath.Dir(path), beside))
 		if !ok {
 			npm, ok = find("npm")
 		}

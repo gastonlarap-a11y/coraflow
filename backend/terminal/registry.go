@@ -6,7 +6,6 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -160,12 +159,21 @@ func (r *Registry) EnableAgentHooks(executable, root string) {
 	r.hooks = hookTransport{executable: executable, root: root}
 }
 
-// protects reports whether a console started with command would have its read-only context
-// folders protected against edits (AGT-028): the rules travel in the settings file a console's
-// hooks are handed in, so there are none without it — hooks off, a CLI that takes none, or a
-// command that brings settings of its own.
+// protects reports whether a console started with command is held by rules at all — its protected
+// commands (AGT-030) and its read-only context folders (AGT-028): they travel in the settings file a
+// console's hooks are handed in, so there are none without it — hooks off, a CLI that takes none, or
+// a command that brings settings of its own. Whether a given folder has a rule is holdsFolder's.
 func (r *Registry) protects(command string) bool {
-	return r.hooks.enabled() && (hookable(command) || agyHoldable(command)) && runtime.GOOS != "windows"
+	return r.hooks.enabled() && (hookable(command) || agyHoldable(command))
+}
+
+// holdsFolder reports whether cli has a rule that keeps it from editing a read-only folder at path:
+// on Windows Claude Code has none for a network share, and Antigravity none at all.
+func holdsFolder(cli, path string) bool {
+	if cli == agyCLI {
+		return extradirs.AntigravityHolds()
+	}
+	return extradirs.ClaudeHolds(path)
 }
 
 // namesFolders reports whether a console started with command is handed its folders in its

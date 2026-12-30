@@ -1050,6 +1050,13 @@ process spawning included — from that URL instead of the embedded one. With th
 is off, the variable is ignored, and Wails' own logger discards its output (this app's logs are its
 own, under `~/CoraFlow/logs/`). `-H windowsgui` marks the executable as a GUI program; without it
 Windows opened a console window beside the app on every launch.
+**The Windows resources** (since 4.10.0): the build links the icon, the version and the manifest
+(`build/windows/`) into the `.exe` through a `.syso` it generates and removes. The version is stamped
+from `VERSION`, and the installer is given it too, so Windows' installed-apps list names the release;
+before, the `.exe` carried none of the three and the installer always said 3.0.0.
+**An older install** (since 4.10.0): the installer closes the running app, then runs the uninstaller
+of CodeFlow 2.x or 3.x when one is registered. 3.x lives in its own folder and under its own key, so
+without that both apps would stay installed. The data folder is not touched: BOOT-033 moves it.
 **Edge cases**: a GUI-subsystem program started from `cmd.exe` is not attached to that console, so
 `CoraFlow.exe --smoke-test` typed there prints nothing and returns at once. Its exit code and its
 output are intact when the caller pipes them — a shell script, the CI job, `… | more`.
@@ -1103,9 +1110,9 @@ start, before anything writes under the new folder — the logs included:
    still renamed, below.
 2. The app under its old name is running — Wails holds an exclusive `flock` on
    `$TMPDIR/com.codeflow.app.lock` while it runs — : nothing moves, and the storage stage fails with
-   "CodeFlow … is still running … quit it, then quit and open CoraFlow again". On Windows the check
-   always says no (Wails holds a mutex there, and Windows builds are off); the move then fails on
-   the open database instead.
+   "CodeFlow … is still running … quit it, then quit and open CoraFlow again". On Windows Wails
+   holds a mutex instead, `wails-app-com.codeflow.app-sim`, and the check is whether it can be
+   opened (since 4.10.0; until then it always said no there).
 3. The new folder holds a database under either name: both are kept, the new one is used, and the
    shell log says so.
 4. The new folder exists without one — what a refused start (2) left, its logs — it is renamed
