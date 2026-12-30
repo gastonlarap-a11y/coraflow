@@ -217,7 +217,8 @@ tasks:
     platforms: [windows]
     cmds:
       - mkdir -p {{.BIN_DIR}}
-      - sed 's/"0\.0\.0"/"{{.VERSION}}"/' build/windows/info.json > {{.BIN_DIR}}/info.json
+      # No quote and no backslash in the expression: on their way to a Windows program both are rewritten.
+      - sed 's/0[.]0[.]0/{{.VERSION}}/' build/windows/info.json > {{.BIN_DIR}}/info.json
       - >-
         wails3 generate syso -arch amd64 -icon build/windows/icon.ico
         -manifest build/windows/wails.exe.manifest -info {{.BIN_DIR}}/info.json
