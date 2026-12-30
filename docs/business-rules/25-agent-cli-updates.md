@@ -58,6 +58,10 @@ The resolved path tells the installer:
 - `/Cellar/<name>/` → a **Homebrew formula** `<name>`;
 - anything else → **native**: the vendor's own installer.
 
+On Windows npm leaves no link to follow: it writes `<name>.cmd` beside the `node_modules` that holds
+the package. A `.cmd` with its package there is an npm install (since 4.10.0; until then it read as
+native, and opencode, which has no update command of its own, could not be updated).
+
 On this machine, for example:
 
 - `claude` resolves to `/opt/homebrew/lib/node_modules/@anthropic-ai/claude-code/bin/claude.exe` (npm);
@@ -99,7 +103,8 @@ A CLI is **outdated** when the latest is a higher version, compared number by nu
 - `agent_cli_update(id)` runs, with the installer the CLI came from:
   - **npm:** `npm install -g <package>@latest`. This is the form Claude Code's setup page gives; it
     warns against `npm update -g`. The npm run is the one beside the binary that was found, and the
-    first on the search path only when there is none there (CLI-007).
+    first on the search path only when there is none there (CLI-007). Beside a `.cmd` it is
+    `npm.cmd`: the `npm` with no extension there is a shell script no process can start.
   - **Homebrew:** `brew upgrade --cask <name>` or `brew upgrade <name>`.
   - **native:** `<binary> update`, when CLI-001 names one.
 - How the update runs:

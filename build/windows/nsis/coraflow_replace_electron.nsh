@@ -1,13 +1,15 @@
-; CodeFlow 3.0: remove a CodeFlow 2.x install (electron-builder, per-user) before installing over it.
+; Remove the app's earlier installs before installing: CodeFlow 2.x (electron-builder) and CodeFlow
+; 3.x (this same installer, before 4.0.0 renamed the app). Both are per-user.
 ;
-; This file is CodeFlow's, not Wails'. It is included from project.nsi — never from wails_tools.nsh,
+; This file is CoraFlow's, not Wails'. It is included from project.nsi — never from wails_tools.nsh,
 ; which the CLI regenerates and would overwrite.
 ;
-; Two things happen before the install, in this order, and both were measured on a Windows runner
+; Three things happen before the install, in this order. The first two were measured on a Windows runner
 ; with 2.7.1 installed and running (MIGRATION-GO.md §10.3, probe W-3):
 ;
 ;   1. cf.closeRunningCodeFlow  — close anything of ours that is running
 ;   2. cf.uninstallElectronCodeFlow — run 2.x's own uninstaller if it is registered
+;   3. cf.uninstallRenamedCodeFlow — run 3.x's own uninstaller if it is registered
 ;
 ; The GUID is UUIDv5("com.codeflow.app", 50e065bc-3134-11e6-9bab-38c9862bdaf3), which is how
 ; electron-builder 26.16.1 derives the per-user uninstall key. It is matched on the **GUID** and
@@ -92,4 +94,35 @@ Function cf.uninstallElectronCodeFlow
     Abort
   ${EndIf}
   Delete "$R1\Uninstall CodeFlow.exe"
+FunctionEnd
+
+; cf.uninstallRenamedCodeFlow removes a CodeFlow 3.x install, if one is registered.
+;
+; 3.x was installed by this same script under its old name: its folder, its uninstall key and its
+; shortcuts all say CodeFlow, so installing CoraFlow replaces none of them. Left there, it is a
+; second app that would start on an empty C:\CodeFlow once CoraFlow has moved the data (BOOT-033).
+; Its uninstaller removes the program, its shortcuts and its key; C:\CodeFlow is not among them.
+;
+; The key is built from ${INFO_COMPANYNAME}, as wails_tools.nsh builds its own, so the two are read
+; by makensis in the same encoding whatever that is.
+;
+; A failure is not fatal, unlike 2.x's: nothing of 3.x's is overwritten, so what is left is a second
+; entry the person can uninstall from Windows' own settings.
+Function cf.uninstallRenamedCodeFlow
+  SetRegView 64
+  ReadRegStr $R0 HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\${INFO_COMPANYNAME}CodeFlow" "DisplayIcon"
+  SetRegView lastused
+  ${If} $R0 == ""
+    Return
+  ${EndIf}
+  ${GetParent} "$R0" $R1
+  ${IfNot} ${FileExists} "$R1\uninstall.exe"
+    Return
+  ${EndIf}
+  InitPluginsDir
+  CopyFiles /SILENT "$R1\uninstall.exe" "$PLUGINSDIR\codeflow3-uninstaller.exe"
+  ExecWait '"$PLUGINSDIR\codeflow3-uninstaller.exe" /S _?=$R1' $R3
+  ${If} $R3 != 0
+    MessageBox MB_OK|MB_ICONEXCLAMATION "CodeFlow 3.x could not be removed (exit $R3). CoraFlow will be installed beside it; uninstall CodeFlow from Windows Settings afterwards." /SD IDOK
+  ${EndIf}
 FunctionEnd

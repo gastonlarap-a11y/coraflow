@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -314,8 +316,8 @@ func TestAnNpmInstallIsUpdatedByTheNpmBesideIt(t *testing.T) {
 	const (
 		shim = "/Users/me/.local/share/mise/installs/node/24/bin/claude"
 		real = "/Users/me/.local/share/mise/installs/node/24.23.0/lib/node_modules/@anthropic-ai/claude-code/bin/claude.exe"
-		own  = "/Users/me/.local/share/mise/installs/node/24/bin/npm"
 	)
+	own := filepath.Join(filepath.Dir(shim), "npm")
 	claude, ok := lookup("claude")
 	require.True(t, ok)
 	find := func(known map[string]string) func(string) (string, bool) {
@@ -338,4 +340,39 @@ func TestAnNpmInstallIsUpdatedByTheNpmBesideIt(t *testing.T) {
 	t.Run("no npm at all is no update", func(t *testing.T) {
 		assert.Nil(t, updateCommand(claude, MethodNpm, shim, real, find(nil)))
 	})
+}
+
+// On Windows npm leaves a `.cmd` beside `node_modules` and no link to follow (CLI-002).
+func TestAWindowsNpmShimIsAnNpmInstall(t *testing.T) {
+	prefix := t.TempDir()
+	shim := filepath.Join(prefix, "opencode.cmd")
+	require.NoError(t, os.WriteFile(shim, []byte("@ECHO off"), 0o600))
+	cli, ok := lookup("opencode")
+	require.True(t, ok)
+
+	assert.Equal(t, MethodNative, methodOf(npmShimTarget(shim, cli.Package)), "a .cmd with no package beside it is not npm's")
+
+	require.NoError(t, os.MkdirAll(filepath.Join(prefix, "node_modules", cli.Package), 0o700))
+	assert.Equal(t, MethodNpm, methodOf(npmShimTarget(shim, cli.Package)))
+
+	npm := filepath.Join(prefix, "npm.cmd")
+	m := &fakeMachine{
+		paths:    map[string]string{"opencode": shim, npm: npm, "npm": "/other/npm.cmd"},
+		versions: map[string]string{shim: "1.0.0\n"},
+	}
+	m.onRun = func(string, []string) { m.versions[shim] = "1.1.0\n" }
+	service := m.service(registry(t, map[string]string{cli.Package: "1.1.0"}))
+
+	status := statusOf(t, service.Statuses(t.Context()), "opencode")
+	assert.Equal(t, MethodNpm, status.Method)
+	assert.True(t, status.CanUpdate)
+	assert.True(t, status.Outdated)
+
+	result, err := service.Update(t.Context(), "opencode")
+	require.NoError(t, err)
+	assert.True(t, result.OK)
+	assert.Equal(t, "1.1.0", result.After)
+
+	command := updateCommand(cli, MethodNpm, shim, "", service.Find)
+	assert.Equal(t, []string{npm, "install", "-g", "opencode-ai@latest"}, command, "the .cmd beside the shim, never the script")
 }

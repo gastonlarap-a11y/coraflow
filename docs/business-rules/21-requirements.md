@@ -27,6 +27,9 @@ connect" with no setup:
   system;
 - the connection form says so before the first connection.
 
+That is macOS. On Windows InterSystems' driver comes as an installer that writes to the machine, so
+nothing is fetched: the connection says which one is missing and where to get it.
+
 ## Scope
 
 - `backend/requirements/` — finding git, Node.js, Go and Archify, and the `requirements_status`

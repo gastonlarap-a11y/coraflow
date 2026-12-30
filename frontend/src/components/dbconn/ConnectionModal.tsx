@@ -9,6 +9,7 @@ import { dbmlSaveConnection, dbmlTestConnection } from "../../lib/ipc/commands";
 import { apiPickFile } from "../../lib/ipc/apiCommands";
 import { connectionRefusal } from "../../lib/dbml/connectionError";
 import { DRIVERS } from "../../lib/dbml/drivers";
+import { usePlatform } from "../../lib/platform";
 import { useDbBrowserStore } from "../../state/dbBrowserStore";
 import { useT } from "../../state/languageStore";
 import { pushErrorToast, useToastStore } from "../../state/toastStore";
@@ -193,6 +194,7 @@ function DraftForm({
   disabled: boolean;
 }) {
   const t = useT();
+  const platform = usePlatform();
   const set = (patch: Partial<Draft>) => onChange({ ...draft, ...patch });
 
   const pick = async () => {
@@ -230,7 +232,7 @@ function DraftForm({
         </label>
       </div>
       {draft.driver === "iris" && (
-        <p className="text-badge text-[var(--cf-text-muted)]">{t("dbml.db.irisKitHint")}</p>
+        <p className="text-badge text-[var(--cf-text-muted)]">{t(platform === "windows" ? "dbml.db.irisDriverHint" : "dbml.db.irisKitHint")}</p>
       )}
 
       {draft.driver === "sqlite" ? (

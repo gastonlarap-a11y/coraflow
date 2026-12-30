@@ -2,6 +2,7 @@ package agenttasks_test
 
 import (
 	"errors"
+	"os"
 	"path/filepath"
 	"testing"
 	"time"
@@ -17,7 +18,12 @@ import (
 // TASK-020: a pipeline's closing step that updates a context folder.
 
 // docsFolder is an absolute path that needs no folder behind it: the fake workplace answers for it.
-var docsFolder = filepath.Join(string(filepath.Separator), "work", "docs")
+var docsFolder = rooted("work", "docs")
+
+// rooted is an absolute path of this platform: on Windows one without a drive is not.
+func rooted(parts ...string) string {
+	return filepath.VolumeName(os.TempDir()) + string(filepath.Separator) + filepath.Join(parts...)
+}
 
 func writeThenRecord(name string) agenttasks.Pipeline {
 	return agenttasks.Pipeline{

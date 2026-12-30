@@ -858,8 +858,10 @@ it; never read credential files there and never commit or publish there unless a
 The deny rules (`extradirs.ClaudeDeny`, SEC-017) are `Edit(//<path>/**)` for each folder that may
 not be changed and `Read(//<path>/<pattern>)` for the credential files of every folder. A Claude
 console launched without CoraFlow's settings file — hooks off, or a command with its own
-`--settings` — gets no rule, and neither does any console on Windows: the folder is then read-only
-by its instructions alone.
+`--settings` — gets no rule: the folder is then read-only by its instructions alone. On Windows the
+rule names the folder in the POSIX form Claude Code matches paths in — `C:\docs` is `//c/docs`
+(code.claude.com/docs/en/permissions; since 4.10.0) — and a network share, which has no such form,
+gets none.
 
 **Preview** (`plan_agent_command`): `context_folders: { path, writable, protected, skipped }[]`.
 `protected` says an edit will be refused rather than merely advised against; `skipped` is `""`,
@@ -882,7 +884,8 @@ is in a directory that is denied by your permission settings") and created one i
 Codex 0.153.2: `codex sandbox -c 'sandbox_mode="read-only"'` read a file outside its working
 directory; `--add-dir` is listed by both `codex` and `codex exec`.
 **Not verified**: a Codex turn writing to a folder granted with `--add-dir` (the account had no
-model to run one with). Windows.
+model to run one with). On Windows, a refused edit: the rule's form is the documented one, not a
+measured one.
 
 ### AGT-029 A console can be opened in a context folder
 **Implementation**: `frontend/src/components/agents/NewAgentDialog.tsx` ·
@@ -1349,7 +1352,9 @@ own allowed rules, as it adds the protected commands to their asked ones.
   takes no pattern inside a path. agy asks by itself before it touches a `.env`.
 - A folder agy has not been told to trust shows agy's own "Do you trust this folder?" first — a new
   worktree does, every time. That is agy's, and it is the person's to answer.
-- Windows: no settings are written (`protects` is false there), as for Claude.
+- Windows: the settings carry the protected commands, but no rule for a read-only folder — the form
+  agy takes a drive-letter path in was never measured — so there it is held by instructions alone
+  and the preview says so (`AntigravityHolds`).
 **Frontend dependency**: `NewAgentDialog` (the context checkbox with `agents.repoContextHintGemini`,
 the agent, model and effort, the task), `TaskDialog` (Antigravity among the presets a card can be
 launched in), `CommandPreview`.

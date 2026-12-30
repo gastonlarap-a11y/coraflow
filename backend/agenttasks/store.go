@@ -170,7 +170,7 @@ func (s *Store) List(ctx context.Context, workspaceID string) ([]Task, error) {
 			SELECT `+taskColumns+`
 			  FROM agent_tasks
 			 WHERE workspace_id = ?
-			 ORDER BY created_at, id`, workspaceID)
+			 ORDER BY created_at, rowid`, workspaceID)
 		if err != nil {
 			return fmt.Errorf("list agent tasks: %w", err)
 		}
@@ -200,7 +200,7 @@ func (s *Store) Paused(ctx context.Context) ([]Task, error) {
 			  FROM agent_tasks
 			 WHERE pipeline_state <> '' AND json_valid(pipeline_state)
 			   AND json_extract(pipeline_state, '$.state') = ?
-			 ORDER BY created_at, id`, ProgressPaused)
+			 ORDER BY created_at, rowid`, ProgressPaused)
 		if err != nil {
 			return fmt.Errorf("list paused agent tasks: %w", err)
 		}

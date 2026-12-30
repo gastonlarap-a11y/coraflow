@@ -198,6 +198,13 @@ task that doesn't need a bigger model" (source comment). It is a default, not a 
 (step 5 below), and since 3.11 that row names it ("Default: Haiku 5.5") instead of "Provider
 default" (XLANG-005, closing BUG-XLANG-a).
 
+**The models offered** are a list kept by hand (`PROVIDER_MODELS`, `frontend/src/lib/aiProviders.ts`),
+because Claude Code has no command that lists them (AI-015). It starts with the CLI's own aliases —
+`opus`, `sonnet`, `haiku`, `fable`, shown as "Opus (latest)" — which run whatever that CLI calls the
+latest, so a new model is reachable without a new CoraFlow; then each version by its full id, the
+older ones kept so a stored choice still reads by its name. Since 4.10.0 it has Opus 5.6 and Sonnet
+5.6, which need Claude Code 2.1.354 or later (code.claude.com/docs/en/model-config).
+
 ### Codex (`src/CodeFlow.App/Ai/Engines/Codex.cs`)
 
 Billing distinguishes `src/CodeFlow.App/Ai/Engines/Codex.cs` from `src/CodeFlow.App/Ai/Engines/OpenAi.cs`: this engine drives the `codex` CLI,

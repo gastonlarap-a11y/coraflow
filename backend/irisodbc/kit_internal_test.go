@@ -68,7 +68,7 @@ func kitServing(t *testing.T, body []byte, digest string) (*Kit, *atomic.Int32) 
 	t.Cleanup(server.Close)
 
 	kit := New(platform.NewPaths(t.TempDir()), server.Client())
-	kit.url, kit.digest, kit.supported = server.URL, digest, true
+	kit.url, kit.digest, kit.supported, kit.installed = server.URL, digest, true, nil
 	return kit, &requests
 }
 
@@ -173,7 +173,7 @@ func TestEnsure(t *testing.T) {
 		}))
 		t.Cleanup(server.Close)
 		kit := New(platform.NewPaths(t.TempDir()), server.Client())
-		kit.url, kit.supported = server.URL, true
+		kit.url, kit.supported, kit.installed = server.URL, true, nil
 
 		_, err := kit.Ensure(t.Context())
 		require.ErrorContains(t, err, "404")
@@ -196,4 +196,30 @@ func TestOpenRefusesOnceBroken(t *testing.T) {
 
 	_, err := kit.Open(t.Context(), func(string) string { return "" })
 	require.ErrorIs(t, err, ErrUnverified)
+}
+
+// Windows: the driver is the one InterSystems' installer registered, and nothing is downloaded.
+func TestEnsureUsesTheInstalledDriver(t *testing.T) {
+	body := archiveOf(t, goodEntries...)
+	kit, requests := kitServing(t, body, digestOf(body))
+	want := Libraries{Manager: "odbc32.dll", Driver: "InterSystems IRIS ODBC35"}
+	kit.installed = func() (Libraries, error) { return want, nil }
+
+	libraries, err := kit.Ensure(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, want, libraries)
+
+	kit.installed = func() (Libraries, error) { return Libraries{}, ErrDriverMissing }
+	_, err = kit.Ensure(t.Context())
+	require.ErrorIs(t, err, ErrDriverMissing)
+	assert.ErrorContains(t, err, "win_x64.exe", "the message says where to get it")
+	assert.Equal(t, int32(0), requests.Load())
+}
+
+func TestPickDriver(t *testing.T) {
+	assert.Equal(t, "InterSystems IRIS ODBC35", pickDriver([]string{
+		"SQL Server", "InterSystems IRIS ODBC", "InterSystems IRIS ODBC35", "InterSystems ODBC35",
+	}))
+	assert.Empty(t, pickDriver([]string{"SQL Server", "InterSystems ODBC35"}), "Caché's driver is not IRIS's")
+	assert.Empty(t, pickDriver(nil))
 }

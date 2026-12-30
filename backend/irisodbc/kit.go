@@ -6,6 +6,10 @@
 // Both are loaded at run time by `github.com/slingdata-io/godbc`, which needs no cgo, so a Mac
 // without them still starts CoraFlow: only an IRIS connection needs them, and the first one fetches
 // them (21-requirements.md, the second named exception to "the app never installs anything").
+//
+// On Windows there is nothing to fetch: the driver manager is the system's `odbc32.dll`, and the
+// driver is the one InterSystems' own installer registered (installed_windows.go). That installer
+// writes to the machine and asks for an administrator, so the person runs it, not CoraFlow.
 package irisodbc
 
 import (
@@ -40,6 +44,10 @@ const (
 	// checked against this, never against anything the server says.
 	kitDigest = "3e10a03c94e53d5ef7be6e94b0359c1052f57fe91e7f8c080539d1a0c26dae4f"
 
+	// windowsInstallerURL is the same version's driver for Windows, at the same commit.
+	windowsInstallerURL = "https://github.com/intersystems-community/iris-driver-distribution/raw/" +
+		"345b7cfaad097466d3e72251a222a8467e40ae5a/ODBC/windows/ODBC-" + kitVersion + "-win_x64.exe"
+
 	// maxKitBytes caps the download. The archive is about 2 MB.
 	maxKitBytes = 32 << 20
 )
@@ -52,18 +60,22 @@ const (
 )
 
 var (
-	// ErrUnsupportedPlatform: the kit is fetched for macOS on Apple silicon only.
-	ErrUnsupportedPlatform = errors.New("InterSystems IRIS connections need macOS on Apple silicon: " +
-		"the ODBC kit CoraFlow fetches is built for it only")
+	// ErrUnsupportedPlatform: neither a platform the kit is fetched for nor one with its own driver.
+	ErrUnsupportedPlatform = errors.New("InterSystems IRIS connections need macOS on Apple silicon or Windows: " +
+		"InterSystems' ODBC driver is not set up by CoraFlow anywhere else")
+	// ErrDriverMissing: Windows has no InterSystems IRIS ODBC driver registered.
+	ErrDriverMissing = errors.New("InterSystems IRIS connections need its 64-bit ODBC driver, which is not installed: " +
+		"download and run " + windowsInstallerURL + ", then connect again")
 	// ErrUnverified: the archive did not hash to the recorded digest. Nothing is kept.
 	ErrUnverified = errors.New("the InterSystems ODBC kit could not be verified")
 )
 
-// Libraries are the kit's two files on disk.
+// Libraries are the driver manager and the driver a connection goes through.
 type Libraries struct {
-	// Manager is unixODBC's driver manager, the library godbc loads.
+	// Manager is the library godbc loads: unixODBC's from the kit, or Windows' own.
 	Manager string
-	// Driver is InterSystems' driver, named in each connection string.
+	// Driver is InterSystems' driver as a connection string names it: the kit's file, or the name it
+	// is registered under on Windows.
 	Driver string
 }
 
@@ -75,6 +87,8 @@ type Kit struct {
 	// What the tests replace; production uses the constants above.
 	url, digest string
 	supported   bool
+	// installed answers the libraries this machine already has, instead of the kit. Nil: the kit.
+	installed func() (Libraries, error)
 
 	mu sync.Mutex
 	// loaded is the manager godbc has loaded, "" until the first connection. godbc loads it once per
@@ -93,6 +107,7 @@ func New(paths platform.Paths, client *http.Client) *Kit {
 		url:       kitURL,
 		digest:    kitDigest,
 		supported: runtime.GOOS == "darwin" && runtime.GOARCH == "arm64",
+		installed: installedLibraries,
 	}
 }
 
@@ -104,6 +119,9 @@ func (k *Kit) Ensure(ctx context.Context) (Libraries, error) {
 }
 
 func (k *Kit) ensureLocked(ctx context.Context) (Libraries, error) {
+	if k.installed != nil {
+		return k.installed()
+	}
 	if !k.supported {
 		return Libraries{}, ErrUnsupportedPlatform
 	}

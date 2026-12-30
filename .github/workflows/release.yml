@@ -14,10 +14,10 @@ name: Release
 #   - the release is published **only after** both installers and all four digests are present. A
 #     release that goes live half-uploaded is one every user's updater refuses.
 #
-# **Windows is switched off** (since 3.27.1: nobody is running the app there). While the repository
-# variable `WINDOWS_BUILDS` is not `true` the release is the disk image and its digest alone: an
-# install on Windows finds no installer in it and stays on the version it has. To bring it back:
-# `gh variable set WINDOWS_BUILDS --body true`.
+# **Windows is built while the repository variable `WINDOWS_BUILDS` is `true`** (on since 4.10.0; it
+# was off from 3.27.1 to 4.9.0). Otherwise the release is the disk image and its digest alone, and an
+# install on Windows finds no installer in it and stays on the version it has. The switch:
+# `gh variable set WINDOWS_BUILDS --body true` (or `false`).
 #
 # Publishing is deliberate: the run creates a *draft* and only the final job flips it live.
 #

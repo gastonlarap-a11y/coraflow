@@ -931,8 +931,17 @@ on it.
     place, so an interrupted fetch leaves nothing that counts as a kit. Nothing outside CoraFlow's
     folder is touched and no password is asked: this is the second named exception to "the app
     never installs anything" (`21-requirements.md`).
-  - **Platforms.** macOS on Apple silicon only. Elsewhere IRIS is refused with
-    `ErrUnsupportedPlatform`; Windows still builds.
+  - **Platforms.** The kit is for macOS on Apple silicon. Windows goes through its own driver,
+    below. Anywhere else IRIS is refused with `ErrUnsupportedPlatform`.
+- **Windows** (since 4.10.0, `installed_windows.go`). Nothing is fetched.
+  - The driver manager is the system's `odbc32.dll`, loaded by its full path.
+  - The driver is the one InterSystems' installer registered: the last by name of the 64-bit
+    drivers called `InterSystems IRIS…`, read from the registry on every connection, and named in
+    the connection string as `DRIVER={InterSystems IRIS ODBC35}`.
+  - With none registered the connection answers `ErrDriverMissing`, which gives the address of the
+    same version's installer at the same commit. The person runs it: it writes to the machine and
+    asks for an administrator, which CoraFlow never does.
+  - **Not verified**: a query against a real IRIS server from Windows.
 - **Loading.** godbc chooses its driver manager from `GODBC_LIBRARY_PATH`, read once per process.
   - `Kit.Open` sets the variable for the first `sql.Open` only and puts the previous value back.
     A child process started in that instant would inherit a path; that is not a credential

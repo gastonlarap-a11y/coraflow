@@ -36,7 +36,7 @@ rather than ported adds its name to `newSincePort`.
 | `backend/desktop/` | **The only package that imports Wails**: window, tray, menu, quit, dialogs |
 | `backend/<feature>/` | One package per feature; each exposes `Register(r, deps)` |
 | `backend/repomap/` | The file index: tree-sitter under `//go:build cgo`, its own queries in `queries/`; a `!cgo` build maps files without declarations, and `--smoke-test`'s `parser` probe says which this binary is |
-| `backend/irisodbc/` | InterSystems' ODBC kit for IRIS connections: fetched on first use from a pinned commit, checked against its SHA-256, two libraries kept under `{base}/drivers/` (`15-dbml.md` DBML-030); macOS arm64 only |
+| `backend/irisodbc/` | InterSystems' ODBC kit for IRIS connections: fetched on first use from a pinned commit, checked against its SHA-256, two libraries kept under `{base}/drivers/` (`15-dbml.md` DBML-030); macOS arm64 only — on Windows, the driver InterSystems' installer registered |
 | `backend/archify/` | The user's Archify: finding, validating, rendering, the viewer middleware `main.go` mounts (`/archify-view/`, SEC-015), the class diagram and the AI's diagrams with their prompts in `prompts/` |
 | `backend/agenttasks/prompts/` | What an unattended agent is told, as text files read through `brief`; `testdata/prompts/` holds each prompt as a turn really receives it — after changing a text, `go test ./backend/agenttasks -run 'TestWhat' -update` and read the diff |
 | `backend/shared/` | `proc` (child processes), `safego` (goroutines), `sentinel` (error prefixes), `docwalk` (finding a folder's documents), `protected` (a workspace's protected commands, the commit and the push every console asks about, what its agents are allowed without asking, and how a background turn of theirs is held) |
@@ -71,9 +71,10 @@ once, so whichever golangci-lint is on `PATH` does not matter.
 run locally, is the only gate, so run it before pushing. `release.yml` only builds and publishes the
 installers when `main` carries a version not yet released — no tests run there either.
 
-**Windows is switched off in releases** while the repository variable `WINDOWS_BUILDS` is not `true`
-(the header of `.github/workflows/release.yml` says how to turn it back on). `task check` still
-lints the Windows code (`go:lint:other-platform`), so keep it building.
+**Releases carry Windows too** (since 4.10.0) while the repository variable `WINDOWS_BUILDS` is
+`true`; the header of `.github/workflows/release.yml` says what it does. From a Mac `task check` only
+lints the Windows code (`go:lint:other-platform`): nothing runs its tests there, so say so when a
+change touches it.
 
 Two things that bite on a fresh machine: **`task` itself may not be installed** — `wails3` embeds the
 same runner, so `wails3 task check` runs the Taskfile as written. And **the `wails3` CLI must be the

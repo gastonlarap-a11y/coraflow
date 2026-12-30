@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -343,7 +344,9 @@ func TestAnImageIsKeptInTheConsolesFolder(t *testing.T) {
 	assert.Equal(t, "\x89PNG\r\n\x1a\nfake", string(raw))
 	info, err := os.Stat(path)
 	require.NoError(t, err)
-	assert.Equal(t, os.FileMode(0o600), info.Mode().Perm())
+	if runtime.GOOS != "windows" { // Windows has no POSIX modes to assert on
+		assert.Equal(t, os.FileMode(0o600), info.Mode().Perm())
+	}
 	assert.Empty(t, drainHookEvents(filepath.Join(root, id)), "the folder of images is not read as events")
 
 	_, err = registry.SaveAttachment(id, png, "svg")

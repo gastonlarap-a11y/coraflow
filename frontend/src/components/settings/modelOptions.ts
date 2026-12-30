@@ -52,7 +52,7 @@ export function customModelPlaceholder(providerId: string, fallback: string): st
     case "opencode":
       return "e.g. anthropic/claude-opus-5";
     case "claude":
-      return "e.g. opus — or claude-opus-5";
+      return "e.g. opus — or claude-opus-5-6";
     case "ollama":
       return "e.g. qwen2.5-coder";
     default:

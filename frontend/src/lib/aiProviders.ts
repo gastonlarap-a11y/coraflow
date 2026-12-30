@@ -163,11 +163,21 @@ export const PROVIDER_MODELS: Record<string, AiModelOption[]> = {
   // populated live — it's maintained by hand. The "Custom" field is the escape hatch for anything
   // newer than the last release.
   //
+  // First, the CLI's own aliases: `--model opus` is whatever Opus that CLI calls the latest, so a
+  // model published after this list was written is reachable without a new CoraFlow
+  // (code.claude.com/docs/en/model-config). A run started on one reports the full id it resolved to.
+  //
   // The previous generation stays listed after the current one: a stored id that is not on this
   // list reads as "Custom", and someone who picked Opus 5 should still see Opus 5. It also keeps
   // `sameModelFamily` honest — with `claude-opus-5` alone, a run reporting `claude-opus-5-5` would
   // be labelled Opus 5.
   claude: [
+    { id: "opus", labelKey: "ai.modelOpusLatest" },
+    { id: "sonnet", labelKey: "ai.modelSonnetLatest" },
+    { id: "haiku", labelKey: "ai.modelHaikuLatest" },
+    { id: "fable", labelKey: "ai.modelFableLatest" },
+    { id: "claude-opus-5-6", label: "Opus 5.6" },
+    { id: "claude-sonnet-5-6", label: "Sonnet 5.6" },
     { id: "claude-opus-5-5", label: "Opus 5.5" },
     { id: "claude-sonnet-5-5", label: "Sonnet 5.5" },
     { id: "claude-haiku-5-5", label: "Haiku 5.5" },
