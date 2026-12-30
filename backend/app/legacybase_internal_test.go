@@ -80,8 +80,11 @@ func TestWhatPointedIntoTheOldFolderFollowsItsMove(t *testing.T) {
 	for _, tree := range []string{filepath.Join(to, "worktrees", "outside-1", "w1"), filepath.Join(to, "worktrees", "inside-2", "w2")} {
 		git(t, tree, "status", "--short")
 	}
-	assert.Contains(t, git(t, outside, "worktree", "list"), filepath.Join(to, "worktrees", "outside-1", "w1"))
-	assert.Contains(t, git(t, filepath.Join(to, "repos", "inside"), "worktree", "list"), filepath.Join(to, "worktrees", "inside-2", "w2"))
+	// Git prints a path with its links resolved and, on Windows, with forward slashes.
+	resolved, err := filepath.EvalSymlinks(filepath.Join(to, "worktrees"))
+	require.NoError(t, err)
+	assert.Contains(t, git(t, outside, "worktree", "list"), filepath.ToSlash(filepath.Join(resolved, "outside-1", "w1")))
+	assert.Contains(t, git(t, filepath.Join(to, "repos", "inside"), "worktree", "list"), filepath.ToSlash(filepath.Join(resolved, "inside-2", "w2")))
 	assert.Empty(t, failures)
 	require.Len(t, notes, 1)
 	assert.True(t, strings.HasPrefix(notes[0], "legacy data: 2 record(s)"), notes[0])

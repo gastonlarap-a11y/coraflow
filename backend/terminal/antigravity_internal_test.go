@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -93,7 +94,9 @@ func TestAnAntigravityConsoleIsHeldByItsSessionsSettings(t *testing.T) {
 		assert.Equal(t, agyPermissions{Ask: ask, Deny: deny}, read(t, dir))
 		info, err := os.Stat(filepath.Join(dir, agySettingsFile))
 		require.NoError(t, err)
-		assert.Equal(t, os.FileMode(0o600), info.Mode().Perm())
+		if runtime.GOOS != "windows" { // Windows has no POSIX modes to assert on
+			assert.Equal(t, os.FileMode(0o600), info.Mode().Perm())
+		}
 	})
 
 	// agy does not say whether a session's rules are added to the saved ones or replace them.

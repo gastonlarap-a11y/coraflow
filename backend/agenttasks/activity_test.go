@@ -15,7 +15,8 @@ import (
 // worked and under each context folder — one it never opened included.
 func TestATurnKeepsWhatItCalledAndWhereItRead(t *testing.T) {
 	b := newBench(t)
-	b.place.folders = []extradirs.Dir{{Path: "/work/docs"}, {Path: "/work/notes"}}
+	notes := rooted("work", "notes")
+	b.place.folders = []extradirs.Dir{{Path: docsFolder}, {Path: notes}}
 	b.engine.outcome = agenttasks.Outcome{
 		Text: "Read it all.",
 		Seen: &agenttasks.Seen{
@@ -23,9 +24,9 @@ func TestATurnKeepsWhatItCalledAndWhereItRead(t *testing.T) {
 			Read: []string{
 				b.place.worktree + "/main.go",
 				"README.md", // named from where the turn works
-				"/work/docs/adr/adr-001.md",
-				"/work/docs/flows/one.md",
-				"/somewhere/else.txt",
+				docsFolder + "/adr/adr-001.md",
+				docsFolder + "/flows/one.md",
+				rooted("somewhere", "else.txt"),
 			},
 		},
 	}
@@ -38,8 +39,8 @@ func TestATurnKeepsWhatItCalledAndWhereItRead(t *testing.T) {
 	assert.Equal(t, []agenttasks.ToolCount{{Name: "Read", Count: 5}, {Name: "Bash", Count: 2}, {Name: "Grep", Count: 2}}, task.Run.Activity.Tools)
 	assert.Equal(t, []agenttasks.ReadGroup{
 		{Root: b.place.worktree, Kind: agenttasks.ReadWork, Files: 2},
-		{Root: "/work/docs", Kind: agenttasks.ReadContext, Files: 2},
-		{Root: "/work/notes", Kind: agenttasks.ReadContext, Files: 0},
+		{Root: docsFolder, Kind: agenttasks.ReadContext, Files: 2},
+		{Root: notes, Kind: agenttasks.ReadContext, Files: 0},
 		{Root: "", Kind: agenttasks.ReadElsewhere, Files: 1},
 	}, task.Run.Activity.Reads)
 

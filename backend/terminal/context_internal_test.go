@@ -304,15 +304,16 @@ func TestTheFoldersNoteRidesWithTheInstructions(t *testing.T) {
 	})
 
 	t.Run("the preview lists them, granted and left out", func(t *testing.T) {
+		docs := t.TempDir() // a real path, so that on Windows it has the drive a rule needs
 		source := fakeSource{dir: t.TempDir(), folders: FolderGrant{
-			Dirs:    []extradirs.Dir{{Path: "/work/docs"}, {Path: "/work/notes", Writable: true}},
+			Dirs:    []extradirs.Dir{{Path: docs}, {Path: "/work/notes", Writable: true}},
 			Skipped: grant.Skipped,
 			Note:    grant.Note,
 		}}
 		preview, err := previewContext(t.Context(), source, "claude", "/w", "ws-1", nil, true, true)
 		require.NoError(t, err)
 		assert.Equal(t, []PreviewFolder{
-			{Path: "/work/docs", Protected: true},
+			{Path: docs, Protected: true},
 			{Path: "/work/notes", Writable: true},
 			{Path: "/work/gone", Skipped: "missing"},
 		}, preview.ContextFolders)
@@ -432,7 +433,7 @@ func TestAntigravityIsHandedItsContextItsOwnWay(t *testing.T) {
 		assert.True(t, preview.Instructions)
 		assert.False(t, preview.InstructionsSkipped)
 		assert.True(t, preview.ProtectedEnforced)
-		assert.True(t, preview.ContextFolders[0].Protected)
+		assert.Equal(t, extradirs.AntigravityHolds(), preview.ContextFolders[0].Protected)
 	})
 
 	// A message costs a turn of the person's plan.
@@ -655,7 +656,7 @@ func TestAConsolesOwnFoldersAreHandedOver(t *testing.T) {
 		preview, err := previewContext(t.Context(), source, "claude", "/w", "ws-1", own, false, true)
 		require.NoError(t, err)
 		assert.Equal(t, []PreviewFolder{
-			{Path: "/work/mine", Protected: true}, {Path: "/work/notes", Writable: true},
+			{Path: "/work/mine", Protected: extradirs.ClaudeHolds("/work/mine")}, {Path: "/work/notes", Writable: true},
 		}, preview.ContextFolders)
 		assert.Empty(t, preview.Servers)
 		assert.Empty(t, preview.ProtectedCommands)

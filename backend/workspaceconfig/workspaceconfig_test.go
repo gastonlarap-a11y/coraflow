@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 	"time"
 
@@ -370,7 +371,9 @@ func TestTheTwoCommands(t *testing.T) {
 	assert.JSONEq(t, `{"path":`+string(mustJSON(t, file))+`,"agents":2,"pipelines":1,"context_folders":1,"skills":1}`, string(out))
 	info, err := os.Stat(file)
 	require.NoError(t, err)
-	assert.Equal(t, os.FileMode(0o600), info.Mode().Perm(), "instructions are the person's own")
+	if runtime.GOOS != "windows" { // Windows has no POSIX modes to assert on
+		assert.Equal(t, os.FileMode(0o600), info.Mode().Perm(), "instructions are the person's own")
+	}
 
 	out, err = service.Invoke(t.Context(), "import_workspace_config", params(f.target.ID, file))
 	require.NoError(t, err)

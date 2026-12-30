@@ -34,7 +34,7 @@ func TestCleanContextFolder(t *testing.T) {
 		{name: "a file", path: file, err: workspaces.ErrContextFolderPath},
 		{name: "the home itself", path: home, err: workspaces.ErrContextFolderTooWide},
 		{name: "a folder the home is inside of", path: filepath.Dir(home), err: workspaces.ErrContextFolderTooWide},
-		{name: "the root", path: string(filepath.Separator), err: workspaces.ErrContextFolderTooWide},
+		{name: "the root", path: filepath.VolumeName(home) + string(filepath.Separator), err: workspaces.ErrContextFolderTooWide},
 		{name: "a credential folder", path: filepath.Join(home, ".ssh"), err: workspaces.ErrContextFolderCredentials},
 		{name: "inside a credential folder", path: filepath.Join(home, ".ssh", "keys"), err: workspaces.ErrContextFolderCredentials},
 	}

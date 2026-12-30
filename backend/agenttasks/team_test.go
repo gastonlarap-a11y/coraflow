@@ -218,10 +218,11 @@ func TestStoppingTheTeamsCardStopsItsParts(t *testing.T) {
 	b := newBench(t)
 	b.engine.script = []agenttasks.Outcome{{Text: chainPlan}}
 	b.engine.outcome = agenttasks.Outcome{Text: "Did my part."}
+	b.engine.gate, b.engine.halt = make(chan struct{}), make(chan struct{})
 	_, err := b.runner.StartTeam(t.Context(), agenttasks.TeamRequest{TaskID: b.task.ID})
 	require.NoError(t, err)
 	// Once the plan is in, hold the first part's turn and stop the team under it.
-	require.Eventually(t, func() bool { return len(b.engine.asked()) >= 1 }, 5*time.Second, 5*time.Millisecond)
+	require.Eventually(t, func() bool { return len(b.engine.asked()) == 2 }, 5*time.Second, 5*time.Millisecond)
 	b.runner.Stop(b.task.ID)
 
 	lead, team := b.teamEnded(t)

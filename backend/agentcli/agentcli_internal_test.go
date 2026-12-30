@@ -316,8 +316,8 @@ func TestAnNpmInstallIsUpdatedByTheNpmBesideIt(t *testing.T) {
 	const (
 		shim = "/Users/me/.local/share/mise/installs/node/24/bin/claude"
 		real = "/Users/me/.local/share/mise/installs/node/24.23.0/lib/node_modules/@anthropic-ai/claude-code/bin/claude.exe"
-		own  = "/Users/me/.local/share/mise/installs/node/24/bin/npm"
 	)
+	own := filepath.Join(filepath.Dir(shim), "npm")
 	claude, ok := lookup("claude")
 	require.True(t, ok)
 	find := func(known map[string]string) func(string) (string, bool) {
