@@ -44,7 +44,7 @@ func (s *Store) Pipelines(ctx context.Context, workspaceID string) ([]Pipeline, 
 	out := Pipelines()
 	err := s.db.Read(ctx, func(ctx context.Context, db *sql.DB) error {
 		rows, err := db.QueryContext(ctx,
-			`SELECT id, definition FROM agent_pipelines WHERE workspace_id = ? ORDER BY created_at, id`, workspaceID)
+			`SELECT id, definition FROM agent_pipelines WHERE workspace_id = ? ORDER BY created_at, rowid`, workspaceID)
 		if err != nil {
 			return fmt.Errorf("list agent pipelines: %w", err)
 		}

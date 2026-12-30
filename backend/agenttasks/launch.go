@@ -170,7 +170,7 @@ func (s *Store) LaunchTemplates(ctx context.Context, workspaceID string) ([]Laun
 	out := BuiltinLaunchTemplates()
 	err := s.db.Read(ctx, func(ctx context.Context, db *sql.DB) error {
 		rows, err := db.QueryContext(ctx,
-			`SELECT id, name, launch FROM agent_launch_templates WHERE workspace_id = ? ORDER BY created_at, id`, workspaceID)
+			`SELECT id, name, launch FROM agent_launch_templates WHERE workspace_id = ? ORDER BY created_at, rowid`, workspaceID)
 		if err != nil {
 			return fmt.Errorf("list launch templates: %w", err)
 		}

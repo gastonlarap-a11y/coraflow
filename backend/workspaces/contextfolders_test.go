@@ -176,3 +176,26 @@ func TestContextFolderCommands(t *testing.T) {
 		assert.Empty(t, folders)
 	})
 }
+
+// An import writes several folders within one tick of the clock: they keep the order they came in,
+// not that of their random ids.
+func TestContextFoldersMadeAtTheSameInstantKeepTheirOrder(t *testing.T) {
+	store := newStore(t) // its clock never moves
+	ws, err := store.CreateWorkspace(t.Context(), "Flow", "folder", "teal", nil)
+	require.NoError(t, err)
+
+	made := make([]string, 0, 8)
+	for range 8 {
+		folder, err := store.UpsertContextFolder(t.Context(), nil, workspaces.ContextFolder{WorkspaceID: ws.ID, Path: t.TempDir(), Enabled: true})
+		require.NoError(t, err)
+		made = append(made, folder.Path)
+	}
+
+	listed, err := store.ListContextFolders(t.Context(), ws.ID)
+	require.NoError(t, err)
+	paths := make([]string, 0, len(listed))
+	for _, folder := range listed {
+		paths = append(paths, folder.Path)
+	}
+	assert.Equal(t, made, paths)
+}

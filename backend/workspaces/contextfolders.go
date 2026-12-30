@@ -143,7 +143,7 @@ func (s *Store) ListContextFolders(ctx context.Context, workspaceID string) ([]C
 	err := s.db.Read(ctx, func(ctx context.Context, db *sql.DB) error {
 		rows, err := db.QueryContext(ctx,
 			`SELECT id, workspace_id, path, purpose, writable, closing_only, enabled, created_at
-			   FROM workspace_context_folders WHERE workspace_id = ? ORDER BY created_at, id`, workspaceID)
+			   FROM workspace_context_folders WHERE workspace_id = ? ORDER BY created_at, rowid`, workspaceID)
 		if err != nil {
 			return fmt.Errorf("list context folders: %w", err)
 		}
